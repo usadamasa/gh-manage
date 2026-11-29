@@ -10,7 +10,8 @@ gh-manage は desired (settings/) と live (GitHub API) を毎回比べる state
 
 ## snapshot
 
-`gh-manage snapshot [--repo name] [--minimize]` は live を `settings/repos/<name>.yaml` に書き出す (管理下に入れるとき)。
+`gh-manage snapshot [--repo name] [--minimize]` は、
+live を `settings/repos/<name>.yaml` に書き出す (管理下に入れるとき)。
 既存のファイルは上書きする。
 
 - `--repo` を省くと自分が owner の全リポジトリを書き出す。archived と fork は `--include-archived` /

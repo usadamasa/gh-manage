@@ -222,7 +222,7 @@ func TestActions_Values(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "variable は作成･更新･prune し、secret は宣言したものを全部書き直す",
+			name: "variable は作成・更新・prune し、secret は宣言したものを全部書き直す",
 			live: &config.Settings{
 				Variables: config.Variables{"CHANGED": {Value: "before"}, "SAME": {Value: "x"}, "EXTRA": {Value: "y"}},
 				Secrets:   config.Secrets{"A": {FromEnv: "A"}, "OLD": {FromEnv: "OLD"}},

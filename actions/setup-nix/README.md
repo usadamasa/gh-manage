@@ -48,7 +48,8 @@ devShell に自前でビルドする derivation が無く、計測で cache の 
 
 保存するのは default branch の run (`schedule` を含む) が成功したときだけで、PR と `merge_group` の run は戻すだけ。
 GitHub の cache は保存した ref・base ref・default branch の分しか読めず、PR の ref に保存しても他の PR からは使えない。
-`flake.nix` か `flake.lock` を変える PR (Dependabot の nix の更新を含む) は、マージされるまで毎回 run で差分を取得し直す。
+`flake.nix` か `flake.lock` を変える PR (Dependabot の nix の更新を含む) は、
+マージされるまで毎回 run で差分を取得し直す。
 
 ### default branch で cache を作る
 
