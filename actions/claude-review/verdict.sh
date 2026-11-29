@@ -3,17 +3,39 @@
 # リスクは既定を high にし、固定パスに触れず、schema の検証を通った Claude の low だけを low にする (fail-closed)。
 # 固定パスに触れても、Claude のレビュー (要約と指摘) は残す。
 #
-# 入力 (env): FORCED_PATHS (改行区切り), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome), STRUCTURED_OUTPUT
+# 入力 (env): FORCED_PATHS (改行区切り), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome), STRUCTURED_OUTPUT,
+#             EXECUTION_FILE (claude-code-action の execution_file。SDK のメッセージの配列)
 # 出力: {"risk": "low"|"high", "source": "path"|"claude"|"error", "risk_reason": str,
-#        "claude_risk": "low"|"high"|null, "summary": str, "findings": [...], "paths": [...], "review_error": str}
+#        "claude_risk": "low"|"high"|null, "summary": str, "findings": [...], "paths": [...], "review_error": str,
+#        "cost_usd": num|null, "num_turns": num|null, "duration_ms": num|null, "model": str|null}
 #   source はリスクの出どころ。path は固定パス、claude は Claude の判定、error は Claude のレビューを得られなかったこと。
-#   review_error はレビューを得られなかった理由で、得られたときは空
+#   review_error はレビューを得られなかった理由で、得られたときは空。
+#   cost_usd などは execution_file の result と init の行から取る。Claude が失敗しても費用はかかるので取る
 set -euo pipefail
 
 readonly FORCED_PATHS=${FORCED_PATHS:-}
 readonly SKIP_REASON=${SKIP_REASON:-}
 readonly CLAUDE_OUTCOME=${CLAUDE_OUTCOME:-}
 readonly STRUCTURED_OUTPUT=${STRUCTURED_OUTPUT:-}
+readonly EXECUTION_FILE=${EXECUTION_FILE:-}
+
+# 費用は記録のためだけに使う。読めないときは null にし、判定は止めない
+readonly USAGE_NULL='{"cost_usd":null,"num_turns":null,"duration_ms":null,"model":null}'
+usage=$USAGE_NULL
+if [ -n "$EXECUTION_FILE" ] && [ -r "$EXECUTION_FILE" ]; then
+  if ! usage=$(jq -c '
+      def num: if type == "number" then . else null end;
+      def str: if type == "string" then . else null end;
+      ([.[] | objects | select(.type == "result")] | last) as $result
+      | ([.[] | objects | select(.type == "system" and .subtype == "init")] | first) as $init
+      | {cost_usd: ($result.total_cost_usd | num), num_turns: ($result.num_turns | num),
+         duration_ms: ($result.duration_ms | num), model: ($init.model | str)}
+    ' "$EXECUTION_FILE" 2>&1); then
+    printf '::warning::failed to read the execution file, record the cost as null: %s\n' "$usage" >&2
+    usage=$USAGE_NULL
+  fi
+fi
+readonly usage
 
 # schema.json と同じ制約を jq で確かめる。Claude Code の schema 検証に頼り切らない
 readonly VALID='
@@ -53,7 +75,8 @@ else
 fi
 readonly review review_error
 
-jq -cn --argjson review "$review" --arg review_error "$review_error" --arg paths "$FORCED_PATHS" '
+jq -cn --argjson review "$review" --arg review_error "$review_error" --arg paths "$FORCED_PATHS" \
+  --argjson usage "$usage" '
   ($paths | split("\n") | map(select(. != ""))) as $paths
   | (if ($paths | length) > 0 then
        {risk: "high", source: "path", risk_reason: "レビューに委ねない固定パスに触れている"}
@@ -69,4 +92,5 @@ jq -cn --argjson review "$review" --arg review_error "$review_error" --arg paths
       paths: $paths,
       review_error: $review_error
     }
+  + $usage
 '

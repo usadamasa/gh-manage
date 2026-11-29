@@ -19,11 +19,17 @@ case "$*" in
     printf '{"data":{"minimizeComment":{"minimizedComment":{"isMinimized":true}}}}\n'
     ;;
   "api graphql"*)
+    [ -z "${GH_STUB_FAIL_REVIEWS:-}" ] || { printf 'stub: reviews unavailable\n' >&2; exit 1; }
     if [ -n "${GH_STUB_REVIEWS:-}" ]; then
-      cat "$GH_STUB_REVIEWS"
+      page=$(cat "$GH_STUB_REVIEWS")
     else
-      printf '{"data":{"repository":{"pullRequest":{"reviews":{"nodes":[]}}}}}\n'
+      page='{"data":{"repository":{"pullRequest":{"reviews":{"nodes":[]}}}}}'
     fi
+    # --paginate --slurp はページの配列を返す。GH_STUB_REVIEWS が配列ならページの並びとしてそのまま返す
+    case "$*" in
+      *--slurp*) printf '%s' "$page" | jq -c 'if type == "array" then . else [.] end' ;;
+      *) printf '%s\n' "$page" ;;
+    esac
     ;;
   "api repos/"*"/issues/"*"/labels")
     if [ -n "${GH_STUB_PR_LABELS:-}" ]; then
