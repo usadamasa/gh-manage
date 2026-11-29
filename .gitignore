@@ -1,4 +1,4 @@
-# Binary (ルート直下だけ｡cmd/gh-manage/ はソース)
+# Binary (ルート直下だけ。cmd/gh-manage/ はソース)
 bin/
 /gh-manage
 

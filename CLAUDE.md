@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-gh-manage は､自分 (usadamasa) が保有する GitHub リポジトリの設定を宣言的に管理する stateless な reconciler｡
-設計の背景と決定事項は README.md､各コマンドの挙動と plan の読み方は skill `running-gh-manage`､
-作業中の計画は PLAN.md (gitignore 対象) にある｡
+gh-manage は、自分 (usadamasa) が保有する GitHub リポジトリの設定を宣言的に管理する stateless な reconciler。
+設計の背景と決定事項は README.md、各コマンドの挙動と plan の読み方は skill `running-gh-manage`、
+作業中の計画は PLAN.md (gitignore 対象) にある。
 
 ## 構成
 
@@ -11,11 +11,11 @@ gh-manage は､自分 (usadamasa) が保有する GitHub リポジトリの設�
 ├── cmd/gh-manage/      # エントリポイント (main)
 ├── internal/
 │   ├── cli/            # cobra のコマンド定義
-│   ├── config/         # settings/ の定義どおりの読み込み (decodeStrict と validate)､base + overlay の合成､snapshot の差分
+│   ├── config/         # settings/ の定義どおりの読み込み (decodeStrict と validate)、base + overlay の合成、snapshot の差分
 │   ├── github/         # GitHub REST API クライアント (go-gh)
 │   ├── reconcile/      # desired と live の差分 (plan)
 │   └── version/        # バージョン解決
-├── settings/           # 管理対象の宣言 (base.yaml + repos/<name>.yaml)｡repos/<name>.yaml は snapshot で作る
+├── settings/           # 管理対象の宣言 (base.yaml + repos/<name>.yaml)。repos/<name>.yaml は snapshot で作る
 ├── docs/               # セットアップ手順
 └── Taskfile.yaml
 ```
@@ -38,12 +38,12 @@ task ci       # format + lint + test + build
 
 ## コード規約
 
-- 標準出力へ書くのは `cmd/` と `internal/cli/` だけ｡他のパッケージは値を返し､`fmt.Print*` は forbidigo が止める
+- 標準出力へ書くのは `cmd/` と `internal/cli/` だけ。他のパッケージは値を返し、`fmt.Print*` は forbidigo が止める
   (テストは対象外)
-- GitHub API の呼び出しは `internal/github` に閉じる｡他のパッケージからの go-gh の import は depguard が止める
-- パッケージの依存方向は `.go-arch-lint.yml` で宣言する｡新しいパッケージを足したら component も足す
-- しきい値 (認知的複雑度 20､関数 100 行､nestif の複雑度 5､保守性指数 20) は `.golangci.yml`
-- テストは table-driven を基本にする｡`httptest.NewServer` は sandbox で bind できないので使わない｡
+- GitHub API の呼び出しは `internal/github` に閉じる。他のパッケージからの go-gh の import は depguard が止める
+- パッケージの依存方向は `.go-arch-lint.yml` で宣言する。新しいパッケージを足したら component も足す
+- しきい値 (認知的複雑度 20、関数 100 行、nestif の複雑度 5、保守性指数 20) は `.golangci.yml`
+- テストは table-driven を基本にする。`httptest.NewServer` は sandbox で bind できないので使わない。
   HTTP は `http.RoundTripper` を注入してモックする
 
 ## 進め方

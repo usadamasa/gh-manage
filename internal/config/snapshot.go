@@ -10,7 +10,7 @@ import (
 // overlayHeader points editors at settings/schema.json. snapshot は overlay を丸ごと書き直すので毎回付ける。
 const overlayHeader = "# yaml-language-server: $schema=../schema.json\n"
 
-// EncodeOverlay encodes live settings as an overlay file. prune は live に無いので書かない｡
+// EncodeOverlay encodes live settings as an overlay file. prune は live に無いので書かない。
 func EncodeOverlay(live *Settings) ([]byte, error) {
 	n, err := overlayNode(live)
 	if err != nil {
@@ -28,8 +28,8 @@ func encodeOverlayFile(n *yaml.Node) ([]byte, error) {
 }
 
 // Minimize encodes live settings as an overlay that keeps only what differs from base.
-// base にあって live に無いキーは null にするので､render すると live に戻る｡
-// prune､data､managed_topic は live に無い宣言なので比べず､marker の topic は plan が足すので overlay に書かない｡
+// base にあって live に無いキーは null にするので、render すると live に戻る。
+// prune、data、managed_topic は live に無い宣言なので比べず、marker の topic は plan が足すので overlay に書かない。
 func (c *Config) Minimize(live *Settings) ([]byte, error) {
 	if c.managedTopic != "" {
 		stripped := *live
@@ -93,7 +93,7 @@ func diff(base, live *yaml.Node) *yaml.Node {
 	return out
 }
 
-// nodeEqual compares values, not how they are written: 1.10 と "1.10" は同じとみなす｡
+// nodeEqual compares values, not how they are written: 1.10 と "1.10" は同じとみなす。
 func nodeEqual(a, b *yaml.Node) bool {
 	if a.Kind != b.Kind {
 		return false

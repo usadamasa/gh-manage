@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  # ruleset の required_status_checks が参照する名前｡needs の job が失敗かキャンセルになったときに失敗する｡
+  # ruleset の required_status_checks が参照する名前。needs の job が失敗かキャンセルになったときに失敗する。
   ci-status-check:
     runs-on: ubuntu-slim
     if: always()

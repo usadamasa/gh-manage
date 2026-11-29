@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../schema.json
-# private｡ruleset main は base に bypass_actors (admin) と copilot_code_review を足した形
+# private。ruleset main は base に bypass_actors (admin) と copilot_code_review を足した形
 # GH_AUTOMATION_TOKEN は update-flake-lock の workflow が PR を作る PAT (private では Dependabot の nix が使えない)
 repository:
   description: 'Claude Code global configuration: skills, hooks, CLAUDE.md'
@@ -48,7 +48,7 @@ labels:
   # 機能の領域
   "area: guard":
     color: "1d76db"
-    description: "PreToolUse と SessionStart の guard (guard-bash など) と cc-rm"
+    description: "SessionStart の guard (guard-broad-wildcard) と cc-rm"
   "area: settings":
     color: "1d76db"
     description: "settings の原本と生成、permissions・sandbox・autoMode、plugin の宣言と state の検査"
@@ -63,7 +63,7 @@ labels:
     description: "開発ツールの導入と解決 (nix、home-manager、aqua、direnv、PATH、gh-actions-lock)"
   "area: usage-analysis":
     color: "1d76db"
-    description: "token・latency・permission の分析 (analyze-* と関連 skill)"
+    description: "対話履歴の分析 (prompt-review)"
   "area: setup":
     color: "1d76db"
     description: "task setup/status/clean の symlink、shared/bin への配布、private marketplace"

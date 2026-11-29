@@ -14,10 +14,10 @@ import (
 //   - overlay の null は base のキーを削除する
 //   - list と scalar は overlay の値で丸ごと置き換える
 //
-// yaml.Node のまま merge するので scalar の書き方 (1.10 や "0755") は変わらない｡
-// キーの順序は base の順で､overlay にだけあるキーは後ろに足す｡
-// map の null は結果に残らない (list の要素の中の null は値として残す)｡
-// base と overlay は変更しない｡nil は空の map として扱う｡
+// yaml.Node のまま merge するので scalar の書き方 (1.10 や "0755") は変わらない。
+// キーの順序は base の順で、overlay にだけあるキーは後ろに足す。
+// map の null は結果に残らない (list の要素の中の null は値として残す)。
+// base と overlay は変更しない。nil は空の map として扱う。
 func merge(base, overlay *yaml.Node) *yaml.Node {
 	var keys []*yaml.Node
 	values := map[string]*yaml.Node{}
@@ -68,7 +68,7 @@ func pairs(n *yaml.Node) func(yield func(k, v *yaml.Node) bool) {
 }
 
 // cloneNode deep-copies n, dropping null entries of maps and resolving aliases.
-// list は丸ごと置き換えるので､要素の中の null は削除の指示でなく値として copyNode で残す｡
+// list は丸ごと置き換えるので、要素の中の null は削除の指示でなく値として copyNode で残す。
 func cloneNode(n *yaml.Node) *yaml.Node {
 	switch n.Kind {
 	case yaml.MappingNode:

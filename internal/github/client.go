@@ -19,7 +19,7 @@ const host = "github.com"
 
 // Options configures a Client. Zero values select the defaults.
 type Options struct {
-	// Token is the API token. 空なら GH_TOKEN (GITHUB_TOKEN) → gh の設定 → `gh auth token` の順で探す｡
+	// Token is the API token. 空なら GH_TOKEN (GITHUB_TOKEN) → gh の設定 → `gh auth token` の順で探す。
 	Token string
 	// Transport replaces the HTTP transport (tests inject a fake here).
 	Transport http.RoundTripper

@@ -35,7 +35,7 @@ func (c *Client) UpdateRepository(ctx context.Context, owner, name string, field
 }
 
 // CreateRepository creates name under the authenticated user with an initial commit.
-// 作成時は visibility と description だけを渡し､残りの設定は続く PATCH で入れる｡
+// 作成時は visibility と description だけを渡し、残りの設定は続く PATCH で入れる。
 func (c *Client) CreateRepository(ctx context.Context, name string, r config.Repository) error {
 	body := map[string]any{"name": name, "auto_init": true}
 	if r.Visibility != nil {
@@ -119,7 +119,7 @@ func (c *Client) DeleteLabel(ctx context.Context, owner, repo, labelName string)
 	return c.send(ctx, http.MethodDelete, labelPath("repos/"+owner+"/"+repo+"/labels", labelName), nil)
 }
 
-// labelPath escapes the name: label 名には空白や : や / が入る｡
+// labelPath escapes the name: label 名には空白や : や / が入る。
 func labelPath(prefix, labelName string) string {
 	return prefix + "/" + url.PathEscape(labelName)
 }

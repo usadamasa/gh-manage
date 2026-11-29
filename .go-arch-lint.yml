@@ -5,8 +5,8 @@ workdir: .
 excludeFiles:
   - ".*_test\\.go$"
 
-# 依存の向き: entry → infra → domain､shared はどこからでも使える｡逆向きは禁止｡
-# component はパッケージ単位ではなく役割単位で切る (analyze-arch-lint が singleton の多さを咎める)｡
+# 依存の向き: entry → infra → domain、shared はどこからでも使える。逆向きは禁止。
+# component はパッケージ単位ではなく役割単位で切る (analyze-arch-lint が singleton の多さを咎める)。
 #   entry   cmd/*, internal/cli  エントリポイントと cobra のコマンド定義
 #   domain  internal/config      設定の読み込みと base + overlay の合成
 #           internal/reconcile   plan / apply の差分計算

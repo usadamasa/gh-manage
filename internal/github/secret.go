@@ -13,7 +13,7 @@ import (
 // SecretStore is where a repository secret lives.
 type SecretStore string
 
-// Secret stores. 値は API のパスの一部 (repos/{owner}/{repo}/<store>/secrets) になる｡
+// Secret stores. 値は API のパスの一部 (repos/{owner}/{repo}/<store>/secrets) になる。
 const (
 	SecretsActions    SecretStore = "actions"
 	SecretsDependabot SecretStore = "dependabot"
@@ -29,7 +29,7 @@ func secretsPath(owner, repo string, store SecretStore) (string, error) {
 }
 
 // PutSecret seals value with the repository's public key and creates or replaces the secret.
-// 値は封緘してから送り､エラーにも載せない｡
+// 値は封緘してから送り、エラーにも載せない。
 func (c *Client) PutSecret(ctx context.Context, owner, repo string, store SecretStore, name, value string) error {
 	prefix, err := secretsPath(owner, repo, store)
 	if err != nil {

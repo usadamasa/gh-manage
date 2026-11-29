@@ -1,10 +1,10 @@
 name: Settings
 
-# settings/ の宣言を GitHub に反映する GitOps｡
-#   PR          plan を job summary と PR コメントに出す｡差分 (exit 2) は成功扱い
+# settings/ の宣言を GitHub に反映する GitOps。
+#   PR          plan を job summary と PR コメントに出す。差分 (exit 2) は成功扱い
 #   main push   apply --yes
-#   weekly      plan｡差分 (exit 2) で失敗させ､手で変えた drift を知らせる
-# settings/ がまだ無い間 (bootstrap 前) は何もしない｡
+#   weekly      plan。差分 (exit 2) で失敗させ、手で変えた drift を知らせる
+# settings/ がまだ無い間 (bootstrap 前) は何もしない。
 "on":
   pull_request:
     types:
@@ -21,7 +21,7 @@ name: Settings
     - cron: "0 0 * * 1" # 毎週月曜 09:00 JST
   workflow_dispatch:
 
-# apply と drift は main の 1 列に並べ､途中で止めない｡PR の plan は新しい push で置き換える｡
+# apply と drift は main の 1 列に並べ、途中で止めない。PR の plan は新しい push で置き換える。
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -50,7 +50,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ secrets.GH_MANAGE_TOKEN }}
-          # variable の値｡plan で値を比べるので Plan / Drift にも渡す
+          # variable の値。plan で値を比べるので Plan / Drift にも渡す
           TAGPR_CLIENT_ID: ${{ vars.TAGPR_CLIENT_ID }}
         run: |
           if [ ! -f settings/base.yaml ]; then
@@ -71,7 +71,7 @@ jobs:
           {
             echo "## gh-manage plan: $result"
             echo
-            # list / map の変更は行頭 +/- の diff で出るので､diff として色を付ける
+            # list / map の変更は行頭 +/- の diff で出るので、diff として色を付ける
             echo '```diff'
             # PR コメントの上限 (65536 文字) に収める
             head -c 60000 plan.txt
@@ -106,9 +106,9 @@ jobs:
       - name: Apply
         env:
           GH_TOKEN: ${{ secrets.GH_MANAGE_TOKEN }}
-          # 配布する variable の値｡settings の from_env と同じ名前で渡す
+          # 配布する variable の値。settings の from_env と同じ名前で渡す
           TAGPR_CLIENT_ID: ${{ vars.TAGPR_CLIENT_ID }}
-          # 配布する secret の値｡settings の from_env と同じ名前で渡す
+          # 配布する secret の値。settings の from_env と同じ名前で渡す
           TAGPR_PRIVATE_KEY: ${{ secrets.TAGPR_PRIVATE_KEY }}
           DEPENDABOT_AUTOMERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
           GH_AUTOMATION_TOKEN: ${{ secrets.GH_AUTOMATION_TOKEN }}
@@ -146,7 +146,7 @@ jobs:
       - name: Plan
         env:
           GH_TOKEN: ${{ secrets.GH_MANAGE_TOKEN }}
-          # variable の値｡plan で値を比べるので Plan / Drift にも渡す
+          # variable の値。plan で値を比べるので Plan / Drift にも渡す
           TAGPR_CLIENT_ID: ${{ vars.TAGPR_CLIENT_ID }}
         run: |
           if [ ! -f settings/base.yaml ]; then
@@ -166,5 +166,5 @@ jobs:
             cat plan.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          # 0 = 差分なし｡2 (drift) も 1 (エラー) も失敗にする
+          # 0 = 差分なし。2 (drift) も 1 (エラー) も失敗にする
           exit "$code"

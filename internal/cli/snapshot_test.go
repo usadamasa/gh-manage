@@ -13,7 +13,7 @@ import (
 	"github.com/usadamasa/gh-manage/internal/github"
 )
 
-// fakeAPI answers GitHub API requests from a table (httptest は sandbox で使えない)｡
+// fakeAPI answers GitHub API requests from a table (httptest は sandbox で使えない)。
 type fakeAPI map[string]string
 
 func (f fakeAPI) RoundTrip(req *http.Request) (*http.Response, error) {

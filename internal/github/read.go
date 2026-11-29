@@ -39,7 +39,7 @@ func (c *Client) ListOwnedRepos(ctx context.Context) ([]Repo, error) {
 }
 
 // FetchSettings reads the live settings of owner/name in the shape of config.Settings.
-// secret は値を読めないので名前だけ返し､from_env には同じ名前を入れる｡
+// secret は値を読めないので名前だけ返し、from_env には同じ名前を入れる。
 func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config.Settings, error) {
 	s := &config.Settings{}
 	prefix := "repos/" + owner + "/" + name
@@ -135,7 +135,7 @@ func (c *Client) readLabels(ctx context.Context, prefix string, s *config.Settin
 	return nil
 }
 
-// labelEntry is an entry of GET /repos/{owner}/{repo}/labels. description は null で返ることがある｡
+// labelEntry is an entry of GET /repos/{owner}/{repo}/labels. description は null で返ることがある。
 type labelEntry struct {
 	Name        string `json:"name"`
 	Color       string `json:"color"`

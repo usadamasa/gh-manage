@@ -25,7 +25,7 @@ func (r *recordingAPI) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Body != nil {
 		body, _ = io.ReadAll(req.Body)
 	}
-	// 封緘した secret は毎回変わるので､平文が載っていないことだけを見て伏せる
+	// 封緘した secret は毎回変わるので、平文が載っていないことだけを見て伏せる
 	if bytes.Contains(body, []byte("encrypted_value")) {
 		if bytes.Contains(body, []byte(secretValue)) {
 			r.calls = append(r.calls, "LEAKED "+string(body))
@@ -64,7 +64,7 @@ func execApply(t *testing.T, files map[string]string, stdin string, args ...stri
 	return out.String(), api.calls, err
 }
 
-// secretValue is the value of $TOKEN in the apply tests. 出力にも送信にも平文で出てはいけない｡
+// secretValue is the value of $TOKEN in the apply tests. 出力にも送信にも平文で出てはいけない。
 const secretValue = "s3cr3t-value"
 
 // a の live は has_wiki: false (newFakeAPI)
@@ -116,7 +116,7 @@ func TestApplyCmd(t *testing.T) {
 			wantOut: "a:\n  ! secret TOKEN は宣言されていない",
 		},
 		{
-			name:      "variable を作り､宣言した secret は封緘して毎回書き直す",
+			name:      "variable を作り、宣言した secret は封緘して毎回書き直す",
 			files:     withToken,
 			env:       map[string]string{"TOKEN": secretValue},
 			args:      []string{"--yes"},
@@ -178,7 +178,7 @@ func TestApplyCmd(t *testing.T) {
 			wantErr: "data secret GONE",
 		},
 		{
-			name: "label を名前で upsert し､prune.labels なら宣言していない label を消す",
+			name: "label を名前で upsert し、prune.labels なら宣言していない label を消す",
 			files: map[string]string{
 				"base.yaml":    "prune:\n  labels: true\n",
 				"repos/p.yaml": "labels:\n  new:\n    color: \"000000\"\n",

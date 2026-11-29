@@ -92,7 +92,7 @@ func TestMerge(t *testing.T) {
 			want:    "prune:\n  rulesets: true\n  secrets: true\n",
 		},
 		{
-			name:    "labels は名前をキーに merge し､repo は足す・上書きする・null で外す",
+			name:    "labels は名前をキーに merge し、repo は足す・上書きする・null で外す",
 			base:    "labels:\n  bug:\n    color: d73a4a\n    description: broken\n  epic:\n    color: 3e4b9e\n  wontfix:\n    color: ffffff\n",
 			overlay: "labels:\n  bug:\n    color: ff0000\n  wontfix: null\n  \"area: dev\":\n    color: 1d76db\n",
 			want:    "labels:\n  bug:\n    color: ff0000\n    description: broken\n  epic:\n    color: 3e4b9e\n  \"area: dev\":\n    color: 1d76db\n",
@@ -104,7 +104,7 @@ func TestMerge(t *testing.T) {
 			want:    "a:\n  b: 1\n",
 		},
 		{
-			name:    "overlay にだけあるキーは後ろに足し､その中の null は落とす",
+			name:    "overlay にだけあるキーは後ろに足し、その中の null は落とす",
 			base:    "z: 1\n",
 			overlay: "a:\n  b: null\n  c: 1\n",
 			want:    "z: 1\na:\n  c: 1\n",

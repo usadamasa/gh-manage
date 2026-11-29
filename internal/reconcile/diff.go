@@ -13,7 +13,7 @@ const diffContext = 3
 // diffGap marks unchanged lines left out between two hunks.
 const diffGap = " ..."
 
-// yamlLines renders v as YAML lines. nil は行を持たない (live に無いキーを足すとき)｡
+// yamlLines renders v as YAML lines. nil は行を持たない (live に無いキーを足すとき)。
 func yamlLines(v any) []string {
 	if v == nil {
 		return nil
@@ -28,7 +28,7 @@ func yamlLines(v any) []string {
 }
 
 // lineDiff returns the lines of a unified diff from a to b, each prefixed with ' ', '-' or '+'.
-// 変更から diffContext 行より離れた行は省き､hunk の間だけ diffGap を挟む｡
+// 変更から diffContext 行より離れた行は省き、hunk の間だけ diffGap を挟む。
 func lineDiff(a, b []string) []string {
 	ops := diffOps(a, b)
 	keep := make([]bool, len(ops))
@@ -55,7 +55,7 @@ func lineDiff(a, b []string) []string {
 	return out
 }
 
-// diffOps aligns a and b along their longest common subsequence. 変更の塊では削除を追加より先に並べる｡
+// diffOps aligns a and b along their longest common subsequence. 変更の塊では削除を追加より先に並べる。
 func diffOps(a, b []string) []string {
 	lcs := make([][]int, len(a)+1)
 	for i := range lcs {
