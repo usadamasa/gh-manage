@@ -70,8 +70,6 @@ func newTestClient(t *testing.T, responses map[string]fakeResponse) (*Client, *f
 	return c, ft
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func TestNew_Token(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -168,18 +166,18 @@ func TestFetchSettings(t *testing.T) {
 	}
 	want := &config.Settings{
 		Repository: config.Repository{
-			Description:         ptr("desc"),
-			Visibility:          ptr("public"),
-			HasIssues:           ptr(true),
-			HasWiki:             ptr(false),
-			DeleteBranchOnMerge: ptr(true),
+			Description:         new("desc"),
+			Visibility:          new("public"),
+			HasIssues:           new(true),
+			HasWiki:             new(false),
+			DeleteBranchOnMerge: new(true),
 		},
 		Topics: []string{"go", "cli"},
 		Rulesets: map[string]config.Ruleset{
 			"main": {
 				Target:       "branch",
 				Enforcement:  "active",
-				BypassActors: []config.BypassActor{{ActorID: ptr(int64(5)), ActorType: "RepositoryRole", BypassMode: "always"}},
+				BypassActors: []config.BypassActor{{ActorID: new(int64(5)), ActorType: "RepositoryRole", BypassMode: "always"}},
 				Conditions: &config.Conditions{RefName: &config.RefName{
 					Include: []string{"~DEFAULT_BRANCH"},
 					Exclude: []string{},

@@ -124,7 +124,7 @@ func TestApply_Converges(t *testing.T) {
 
 func TestActions_Calls(t *testing.T) {
 	desired := &config.Settings{
-		Repository: config.Repository{HasWiki: ptr(false), Visibility: ptr("public")},
+		Repository: config.Repository{HasWiki: new(false), Visibility: new("public")},
 		Rulesets:   map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
 	}
 	tests := []struct {
@@ -135,7 +135,7 @@ func TestActions_Calls(t *testing.T) {
 		{
 			name: "変わったキーだけ PATCH し、ruleset は名前ごとに 1 回",
 			live: &config.Settings{
-				Repository: config.Repository{HasWiki: ptr(true), Visibility: ptr("public"), HasIssues: ptr(true)},
+				Repository: config.Repository{HasWiki: new(true), Visibility: new("public"), HasIssues: new(true)},
 				Rulesets:   map[string]config.Ruleset{"main": {Target: "tag", Enforcement: "disabled"}},
 			},
 			want: []string{`patch {"has_wiki":false}`, "upsert ruleset main"},
@@ -148,7 +148,7 @@ func TestActions_Calls(t *testing.T) {
 		{
 			name: "差分が無ければ何も呼ばない",
 			live: &config.Settings{
-				Repository: config.Repository{HasWiki: ptr(false), Visibility: ptr("public")},
+				Repository: config.Repository{HasWiki: new(false), Visibility: new("public")},
 				Rulesets:   map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
 			},
 			want: nil,
@@ -317,8 +317,8 @@ func TestActions_Skip(t *testing.T) {
 }
 
 func TestCheckPublish(t *testing.T) {
-	private := &config.Settings{Repository: config.Repository{Visibility: ptr("private")}}
-	public := &config.Settings{Repository: config.Repository{Visibility: ptr("public")}}
+	private := &config.Settings{Repository: config.Repository{Visibility: new("private")}}
+	public := &config.Settings{Repository: config.Repository{Visibility: new("public")}}
 	tests := []struct {
 		name    string
 		plans   []RepoPlan
@@ -340,5 +340,3 @@ func TestCheckPublish(t *testing.T) {
 		})
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
