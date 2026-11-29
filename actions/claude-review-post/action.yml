@@ -1,0 +1,33 @@
+name: 'Claude review post'
+description: 'Write the claude-review verdict to the pull request as a review comment, a commit status and a risk label'
+
+# 他のリポジトリからも呼ばれる共有の action。呼び方と、呼び出し側の job に残す権限は同じディレクトリの README.md。
+# Claude を呼ぶ job とは別の job で呼び、書き込みの token を Claude に触れさせない
+inputs:
+  verdict:
+    description: 'The verdict output of claude-review. When empty or malformed, it is written as a high risk error'
+    required: false
+    default: ''
+  trigger-label:
+    description: 'Label that started the review. It is removed after writing so that the label can be added again'
+    required: false
+    default: 'claude-review'
+  github-token:
+    description: 'Token with issues: write, pull-requests: write and statuses: write'
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: 'composite'
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        WORK_DIR: ${{ runner.temp }}/claude-review
+        TRIGGER_LABEL: ${{ inputs.trigger-label }}
+        VERDICT: ${{ inputs.verdict }}
+      run: '"$GITHUB_ACTION_PATH/post.sh"'

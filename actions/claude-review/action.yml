@@ -1,0 +1,90 @@
+name: 'Claude review'
+description: 'Review the pull request diff with Claude against the base checkout and decide the risk (low / high)'
+
+# 他のリポジトリからも呼ばれる共有の action。呼び方と、呼び出し側の job に残す権限は同じディレクトリの README.md。
+# pull_request_target の job で、base を checkout した後に呼ぶ。PR の head は checkout も実行もしない
+inputs:
+  claude-code-oauth-token:
+    description: 'OAuth token for claude-code-action. When empty, Claude is not called and the risk is high'
+    required: false
+    default: ''
+  github-token:
+    description: 'Read-only token to fetch the compare API and to run claude-code-action'
+    required: false
+    default: ${{ github.token }}
+  high-risk-paths:
+    description: 'Extra newline-separated extended regexes (grep -Ei) for paths that force the risk to high'
+    required: false
+    default: ''
+  review-instructions:
+    description: 'Repository-specific instructions inserted into the prompt before the diff'
+    required: false
+    default: ''
+
+outputs:
+  verdict:
+    description: 'One-line JSON of the review and the risk (the input of claude-review-post)'
+    value: ${{ steps.verdict.outputs.verdict }}
+  risk:
+    description: 'low or high'
+    value: ${{ steps.verdict.outputs.risk }}
+  source:
+    description: 'Where the risk came from: path, claude or error'
+    value: ${{ steps.verdict.outputs.source }}
+  head-sha:
+    description: 'Head SHA of the pull request that was reviewed'
+    value: ${{ github.event.pull_request.head.sha }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: prepare
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        HAS_CLAUDE_TOKEN: ${{ inputs.claude-code-oauth-token != '' }}
+        WORK_DIR: ${{ runner.temp }}/claude-review
+        EXTRA_HIGH_RISK_PATHS: ${{ inputs.high-risk-paths }}
+        REVIEW_INSTRUCTIONS: ${{ inputs.review-instructions }}
+      run: '"$GITHUB_ACTION_PATH/prepare.sh"'
+
+    # 失敗しても止めず、verdict.sh が high にする。composite の step は timeout-minutes を持てないので、
+    # 止まったときは呼び出し側の job の timeout-minutes で切る
+    - id: claude
+      if: steps.prepare.outputs.call-claude == 'true'
+      continue-on-error: true
+      uses: anthropics/claude-code-action@v1.0.290
+      with:
+        claude_code_oauth_token: ${{ inputs.claude-code-oauth-token }}
+        # Claude の GitHub App と OIDC を使わず、読み取りの token で動かす
+        github_token: ${{ inputs.github-token }}
+        prompt: ${{ steps.prepare.outputs.prompt }}
+        # 読めるのは作業ディレクトリ (base の checkout) の中だけにし、git の認証情報を置く .git も塞ぐ。
+        # 作業ディレクトリの外のうち、環境変数・一時ファイル・差分と prompt の置き場は名指しでも塞ぐ
+        settings: >-
+          {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+          "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+        # Read・Grep・Glob で base を調べる分のターンを見込む (調べる 20 前後 + 答え)
+        claude_args: >-
+          --permission-mode default
+          --max-turns 30
+          --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+          --json-schema '${{ steps.prepare.outputs.schema }}'
+
+    - id: verdict
+      shell: bash
+      env:
+        FORCED_PATHS: ${{ steps.prepare.outputs.forced-paths }}
+        SKIP_REASON: ${{ steps.prepare.outputs.skip-reason }}
+        CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+        STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+      run: |
+        verdict=$("$GITHUB_ACTION_PATH/verdict.sh")
+        {
+          printf 'verdict=%s\n' "$verdict"
+          printf 'risk=%s\n' "$(printf '%s' "$verdict" | jq -r .risk)"
+          printf 'source=%s\n' "$(printf '%s' "$verdict" | jq -r .source)"
+        } >> "$GITHUB_OUTPUT"

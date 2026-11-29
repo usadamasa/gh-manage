@@ -25,6 +25,7 @@ jobs:
       - test
       - lint
       - actions-lock
+      - claude-review-smoke
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
@@ -36,6 +37,36 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - uses: $/actions/verify-actions-lock
+
+  # actions/claude-review の配線 (入力・出力と script の呼び出し) を、token を渡さずに動かして確かめる。
+  # Claude は呼ばれず、fail-closed で high になる。出どころは PR が固定パスに触れれば path、触れなければ error。
+  # compare API に PR の SHA が要るので pull_request だけで動かす
+  claude-review-smoke:
+    name: Claude review smoke
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: review
+        uses: $/actions/claude-review
+
+      - env:
+          RISK: ${{ steps.review.outputs.risk }}
+          SOURCE: ${{ steps.review.outputs.source }}
+          VERDICT: ${{ steps.review.outputs.verdict }}
+          HEAD_SHA: ${{ steps.review.outputs.head-sha }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s\n' "$VERDICT"
+          test "$RISK" = high
+          test "$SOURCE" = path || test "$SOURCE" = error
+          test "$HEAD_SHA" = "$EXPECTED_HEAD_SHA"
+          printf '%s' "$VERDICT" | jq -e --arg source "$SOURCE" \
+            '.risk == "high" and .source == $source and .claude_risk == null and .review_error != ""'
 
   # Go と lint のツールは flake.nix の devShell から取る (setup-nix)。
   test:
