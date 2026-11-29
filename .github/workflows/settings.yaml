@@ -112,6 +112,7 @@ jobs:
           TAGPR_PRIVATE_KEY: ${{ secrets.TAGPR_PRIVATE_KEY }}
           DEPENDABOT_AUTOMERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
           GH_AUTOMATION_TOKEN: ${{ secrets.GH_AUTOMATION_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           if [ ! -f settings/base.yaml ]; then
             echo "settings/base.yaml が無いので apply しない" | tee -a "$GITHUB_STEP_SUMMARY"
