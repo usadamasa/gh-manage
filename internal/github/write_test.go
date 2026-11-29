@@ -26,7 +26,7 @@ func TestWrites(t *testing.T) {
 		{
 			name: "CreateRepository は private と description を POST し auto_init する",
 			do: func(c *Client) error {
-				return c.CreateRepository(context.Background(), "r", config.Repository{Visibility: ptr("private"), Description: ptr("d"), HasWiki: ptr(false)})
+				return c.CreateRepository(context.Background(), "r", config.Repository{Visibility: new("private"), Description: new("d"), HasWiki: new(false)})
 			},
 			want: []string{`POST user/repos {"auto_init":true,"description":"d","name":"r","private":true}`},
 		},

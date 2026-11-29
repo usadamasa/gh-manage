@@ -58,8 +58,8 @@ func TestMinimize(t *testing.T) {
 		{
 			name: "違うフィールドだけ残す",
 			live: func(s *Settings) {
-				s.Repository.Visibility = ptr("private")
-				s.Repository.Description = ptr("")
+				s.Repository.Visibility = new("private")
+				s.Repository.Description = new("")
 			},
 			want: "repository:\n  description: \"\"\n  visibility: private\n",
 		},

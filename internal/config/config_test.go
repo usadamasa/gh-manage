@@ -49,8 +49,6 @@ func writeSettings(t *testing.T, base string, overlays map[string]string) string
 	return dir
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func TestLoad_Errors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -171,9 +169,9 @@ func baseSettings() *Settings {
 	return &Settings{
 		Prune: Prune{Rulesets: false, Secrets: true},
 		Repository: Repository{
-			Visibility:          ptr("public"),
-			HasWiki:             ptr(false),
-			DeleteBranchOnMerge: ptr(true),
+			Visibility:          new("public"),
+			HasWiki:             new(false),
+			DeleteBranchOnMerge: new(true),
 		},
 		Rulesets: map[string]Ruleset{
 			"main": {
@@ -210,8 +208,8 @@ func TestRender(t *testing.T) {
 			name:    "repository を上書きする",
 			overlay: "repository:\n  visibility: private\n  description: hello\n",
 			want: func(s *Settings) {
-				s.Repository.Visibility = ptr("private")
-				s.Repository.Description = ptr("hello")
+				s.Repository.Visibility = new("private")
+				s.Repository.Description = new("hello")
 			},
 		},
 		{
