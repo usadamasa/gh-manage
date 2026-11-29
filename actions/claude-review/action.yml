@@ -81,6 +81,7 @@ runs:
         SKIP_REASON: ${{ steps.prepare.outputs.skip-reason }}
         CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
         STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
       run: |
         verdict=$("$GITHUB_ACTION_PATH/verdict.sh")
         {

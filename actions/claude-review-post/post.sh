@@ -5,7 +5,7 @@
 # approve も request changes もしない。status の context は claude-review で、必須の check にはしない。
 #
 # 入力 (env): REPO (owner/name), PR_NUMBER, HEAD_SHA, RUN_URL, WORK_DIR (絶対パス), TRIGGER_LABEL,
-#             VERDICT (verdict.sh の出力。空なら error の high)
+#             VERDICT (verdict.sh の出力。空なら error の high), MAX_ROUNDS (レビューの回数の上限。既定 3)
 set -euo pipefail
 
 : "${REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${WORK_DIR:?}" "${TRIGGER_LABEL:?}"
@@ -13,13 +13,30 @@ if [[ "$WORK_DIR" != /* ]]; then
   printf 'post: WORK_DIR must be absolute: %s\n' "$WORK_DIR" >&2
   exit 2
 fi
+readonly MAX_ROUNDS=${MAX_ROUNDS:-3}
+if [[ ! "$MAX_ROUNDS" =~ ^[1-9][0-9]*$ ]]; then
+  printf 'post: MAX_ROUNDS must be a positive integer: %s\n' "$MAX_ROUNDS" >&2
+  exit 2
+fi
 readonly CONTEXT=claude-review
 # レビューの本文の先頭に置き、claude-review が書いたレビューを見分ける
 readonly MARKER='<!-- claude-review -->'
+# GitHub のレビューの本文の上限 (文字数)。action の input には出さず、テストが切り方を小さな値で確かめるのに使う
+readonly MAX_BODY_CHARS=${MAX_BODY_CHARS:-65536}
+if [[ ! "$MAX_BODY_CHARS" =~ ^[1-9][0-9]*$ ]]; then
+  printf 'post: MAX_BODY_CHARS must be a positive integer: %s\n' "$MAX_BODY_CHARS" >&2
+  exit 2
+fi
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly SCRIPT_DIR
 
 verdict=${VERDICT:-}
 readonly SHAPE='(.risk | IN("low", "high")) and (.risk_reason | type == "string") and (.summary | type == "string")
-  and (.findings | type == "array") and (.paths | type == "array") and (.review_error | type == "string")'
+  and (.findings | type == "array") and (.paths | type == "array") and (.review_error | type == "string")
+  and all(.paths[]; type == "string")
+  and all(.findings[]; type == "object" and (.severity | IN("must", "should", "nit")) and (.aspect | type == "string")
+    and (.path | type == "string") and (.problem | type == "string") and (.suggestion | type == "string")
+    and (.line == null or (.line | type == "number" and . >= 1 and . == floor)))'
 if [ -z "$verdict" ] || ! printf '%s' "$verdict" | jq -e "$SHAPE" > /dev/null; then
   verdict=$(jq -cn '"レビューの job から結果を受け取れなかった" as $why
     | {risk: "high", source: "error", risk_reason: $why, claude_risk: null, summary: "", findings: [], paths: [],
@@ -28,42 +45,34 @@ fi
 readonly verdict
 
 mkdir -p "$WORK_DIR"
-printf '%s' "$verdict" | jq -r --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg marker "$MARKER" '
-  # パスも指摘も PR の側が決められる。mention を通知させず、code span を閉じさせない。
-  # Claude が認証情報に触れた場合に備え、GitHub と Anthropic の token の形をした文字列は伏せる
-  def esc:
-    gsub("(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,})"; "[redacted]")
-    | gsub("@"; "@​");
-  def code: gsub("`"; "'\''") | esc;
-  $marker,
-  "## claude-review",
-  "",
-  "対象: `\($sha)`",
-  "",
-  "### 要約",
-  "",
-  (if .review_error != "" then "レビューを得られなかった: \(.review_error | esc)"
-   else (.summary | esc) end),
-  "",
-  "### 指摘",
-  "",
-  (if (.findings | length) == 0 then "なし"
-   else (.findings[]
-     | "- **\(.severity)** [\(.aspect)] `\(.path | code)\(if .line then ":\(.line)" else "" end)`",
-       "  - 問題: \(.problem | esc)",
-       "  - 直し方: \(.suggestion | esc)")
-   end),
-  "",
-  "### リスク: \(.risk)",
-  "",
-  "- 理由: \(.risk_reason | esc)",
-  "- 出どころ: \(.source)",
-  (if .claude_risk != null and .claude_risk != .risk then "- Claude の判定: \(.claude_risk)" else empty end),
-  (if (.paths | length) > 0 then "- 固定パス:", (.paths[] | "  - `\(code)`") else empty end),
-  "- 実行: \($run)",
-  "",
-  "このレビューは計測用で、マージを止めない。"
-' > "$WORK_DIR/review.md"
+
+# 前に書いたレビューを、今回を書く前に全てのページを読む。round の数えと、書いた後に隠す対象の両方に使う。
+# 対象は、この token (viewer) が書き、本文がマーカーで始まるレビュー。PullRequestReview は Minimizable を実装する
+# shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
+readonly REVIEWS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(first: 100, after: $endCursor) { nodes { id viewerDidAuthor isMinimized body } pageInfo { hasNextPage endCursor } } } } }'
+# 読めなくてもレビュー・status・ラベルは書く。round は null にして付け直しを止めさせ、最後に失敗で終える
+reviews_read=true
+if ! gh api graphql --paginate --slurp -f query="$REVIEWS_QUERY" -f owner="${REPO%%/*}" -f name="${REPO#*/}" \
+  -F number="$PR_NUMBER" > "$WORK_DIR/reviews.json"; then
+  reviews_read=false
+  printf '[]' > "$WORK_DIR/reviews.json"
+fi
+readonly reviews_read
+# round は今回を含めた番号。隠したレビューも数える
+if [ "$reviews_read" = true ]; then
+  round=$(jq --arg marker "$MARKER" '
+    [.[].data.repository.pullRequest.reviews.nodes[] | select(.viewerDidAuthor and (.body | startswith($marker)))]
+    | length + 1
+  ' "$WORK_DIR/reviews.json")
+else
+  round=null
+fi
+readonly round
+
+printf '%s' "$verdict" | jq -r -f "$SCRIPT_DIR/render.jq" --arg repo "$REPO" --arg pr "$PR_NUMBER" \
+  --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg marker "$MARKER" --argjson limit "$MAX_BODY_CHARS" \
+  --argjson round "$round" --argjson max_rounds "$MAX_ROUNDS" --arg label "$TRIGGER_LABEL" \
+  > "$WORK_DIR/review.md"
 
 risk=$(printf '%s' "$verdict" | jq -r .risk)
 source=$(printf '%s' "$verdict" | jq -r .source)
@@ -108,16 +117,15 @@ trigger_path=$(jq -rn --arg label "$TRIGGER_LABEL" '$label | @uri')
 readonly trigger_path
 gh api --method DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$trigger_path" > /dev/null
 
-# 前に書いたレビューを隠し、最新の 1 件だけを見せる。対象は、この token (viewer) が書き、
-# 本文がマーカーで始まり、まだ隠していないレビュー。PullRequestReview は Minimizable を実装する
-# shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
-readonly REVIEWS_QUERY='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id viewerDidAuthor isMinimized body } } } } }'
+# 前に書いたレビューのうち、まだ隠していないものを隠し、最新の 1 件だけを見せる
 # shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
 readonly MINIMIZE_MUTATION='mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }'
-gh api graphql -f query="$REVIEWS_QUERY" -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$PR_NUMBER" \
-  > "$WORK_DIR/reviews.json"
+if [ "$reviews_read" != true ]; then
+  printf 'post: failed to read the previous reviews, so the round is unknown and they are not hidden\n' >&2
+  exit 1
+fi
 jq -r --arg marker "$MARKER" --arg new "$new_review_id" '
-  .data.repository.pullRequest.reviews.nodes[]
+  .[].data.repository.pullRequest.reviews.nodes[]
   | select(.viewerDidAuthor and (.isMinimized | not) and .id != $new and (.body | startswith($marker)))
   | .id
 ' "$WORK_DIR/reviews.json" > "$WORK_DIR/outdated-reviews.txt"

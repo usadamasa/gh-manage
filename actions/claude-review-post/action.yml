@@ -12,6 +12,10 @@ inputs:
     description: 'Label that started the review. It is removed after writing so that the label can be added again'
     required: false
     default: 'claude-review'
+  max-rounds:
+    description: 'Upper limit of review rounds on a pull request. The comment tells agents to stop re-adding the label at this round'
+    required: false
+    default: '3'
   github-token:
     description: 'Token with issues: write, pull-requests: write and statuses: write'
     required: false
@@ -29,5 +33,6 @@ runs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         WORK_DIR: ${{ runner.temp }}/claude-review
         TRIGGER_LABEL: ${{ inputs.trigger-label }}
+        MAX_ROUNDS: ${{ inputs.max-rounds }}
         VERDICT: ${{ inputs.verdict }}
       run: '"$GITHUB_ACTION_PATH/post.sh"'
