@@ -1,7 +1,7 @@
 # gh-manage
 
 自分が保有する GitHub リポジトリの設定を、宣言的な YAML から構成管理する stateless な reconciler。
-Terraform のような state ファイルは持たず、毎回 GitHub API から live の設定を読んで差分を出し、変わった分だけ適用する。
+Terraform のような state ファイルは持たず、毎回 GitHub API から live の設定を読んで差分を出し、変わった分だけを適用する。
 
 ## 管理するもの
 
