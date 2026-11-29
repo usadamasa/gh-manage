@@ -98,7 +98,7 @@ func TestMinimize(t *testing.T) {
 			want: "{}\n",
 		},
 		{
-			name: "managed_topic は overlay に null で書かず､live の topics からも除く",
+			name: "managed_topic は overlay に null で書かず、live の topics からも除く",
 			base: testBase + "managed_topic: gh-managed\n",
 			live: func(s *Settings) { s.Topics = []string{"gh-managed", "go"} },
 			want: "topics:\n  - go\n",
@@ -153,7 +153,7 @@ func TestMinimize(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Render() error = %v", err)
 			}
-			// marker は render でなく plan が足すので､比較からは外す
+			// marker は render でなく plan が足すので、比較からは外す
 			normalize(live, cfg.managedTopic)
 			normalize(rendered, cfg.managedTopic)
 			if !reflect.DeepEqual(rendered, live) {
@@ -164,7 +164,7 @@ func TestMinimize(t *testing.T) {
 }
 
 // normalize treats empty and nil collections as the same, as YAML does, and drops the marker topic.
-// data は live に無い宣言なので比較から外す｡
+// data は live に無い宣言なので比較から外す。
 func normalize(s *Settings, marker string) {
 	s.Data = Data{}
 	if len(s.Secrets) == 0 {

@@ -61,7 +61,7 @@ func runApply(cmd *cobra.Command, settingsDir string, newClient clientFactory, o
 	}
 	plans := planned.plans()
 	if !opts.allowPublish {
-		// 1 件でも該当すれば､何も書き込まずに止める
+		// 1 件でも該当すれば、何も書き込まずに止める
 		if err := reconcile.CheckPublish(plans); err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func (p planned) actions() ([]repoActions, error) {
 }
 
 // secretValues reads the environment variable of every secret to put, keyed by its name.
-// 1 つでも無い (空も含む) ものがあれば､全部を挙げてエラーにする｡
+// 1 つでも無い (空も含む) ものがあれば、全部を挙げてエラーにする。
 func secretValues(work []repoActions) (map[string]string, error) {
 	values := map[string]string{}
 	var errs []error
@@ -141,7 +141,7 @@ func secretValues(work []repoActions) (map[string]string, error) {
 	return values, errors.Join(errs...)
 }
 
-// writeRewrites lists the secrets apply writes again. plan には出ないので､確認の前に見せる｡
+// writeRewrites lists the secrets apply writes again. plan には出ないので、確認の前に見せる。
 func writeRewrites(out io.Writer, work []repoActions) {
 	for _, w := range work {
 		var names []string
@@ -156,7 +156,7 @@ func writeRewrites(out io.Writer, work []repoActions) {
 	}
 }
 
-// executor carries out actions. domain (reconcile) は GitHub を知らないので､ここで client に写す｡
+// executor carries out actions. domain (reconcile) は GitHub を知らないので、ここで client に写す。
 type executor struct {
 	client  *github.Client
 	owner   string
@@ -201,7 +201,7 @@ func (x executor) execute(ctx context.Context, repo string, a reconcile.Action) 
 	}
 }
 
-// confirm asks on stdout and reads the answer from stdin. y / yes だけを了承とみなす｡
+// confirm asks on stdout and reads the answer from stdin. y / yes だけを了承とみなす。
 func confirm(cmd *cobra.Command) bool {
 	_, _ = fmt.Fprint(cmd.OutOrStdout(), "apply しますか? [y/N] ")
 	answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')

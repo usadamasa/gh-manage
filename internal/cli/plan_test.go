@@ -56,7 +56,7 @@ func TestPlanCmd(t *testing.T) {
 			wantCode: 0,
 		},
 		{
-			name: "差分ありは exit 2､archived は skip､無いリポジトリは create",
+			name: "差分ありは exit 2、archived は skip、無いリポジトリは create",
 			files: map[string]string{
 				"base.yaml":      "secrets:\n  TOKEN:\n    from_env: TOKEN\n",
 				"repos/a.yaml":   "repository:\n  visibility: private\n",
@@ -84,7 +84,7 @@ func TestPlanCmd(t *testing.T) {
 	}
 }
 
-// from_env の環境変数が無くても plan は止めない (値を比べずに進める)｡止めるのは apply だけ
+// from_env の環境変数が無くても plan は止めない (値を比べずに進める)。止めるのは apply だけ
 func TestPlanCmd_MissingEnv(t *testing.T) {
 	t.Setenv("GO_VERSION", "")
 	dir := t.TempDir()
@@ -101,7 +101,7 @@ func TestPlanCmd_MissingEnv(t *testing.T) {
 	}
 }
 
-// data の名前が live に無ければ plan はエラー (exit 1)｡ほかのリポジトリの plan は出してから止める
+// data の名前が live に無ければ plan はエラー (exit 1)。ほかのリポジトリの plan は出してから止める
 func TestPlanCmd_MissingData(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{

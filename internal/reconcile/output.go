@@ -11,7 +11,7 @@ import (
 var opSymbols = map[Op]string{OpCreate: "+", OpUpdate: "~", OpDelete: "-"}
 
 // WriteText prints plans for people: `+ create` / `~ update (key: old -> new)` / `- delete` / `= no change`.
-// list と map の update は値を YAML にして unified diff で出す｡
+// list と map の update は値を YAML にして unified diff で出す。
 func WriteText(w io.Writer, plans []RepoPlan) error {
 	var b strings.Builder
 	for _, p := range plans {
@@ -54,7 +54,7 @@ func (c Change) text() string {
 }
 
 // diffLines renders an update of a list or map as a YAML diff below its text line.
-// GitHub の diff ハイライトは行頭の +/- だけを見るので､記号を 1 桁目に置いてから字下げする｡
+// GitHub の diff ハイライトは行頭の +/- だけを見るので、記号を 1 桁目に置いてから字下げする。
 func (c Change) diffLines() []string {
 	if c.Op != OpUpdate || !isCollection(c.New) {
 		return nil

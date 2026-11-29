@@ -19,7 +19,7 @@ type fakeResponse struct {
 }
 
 // fakeTransport answers requests from a table instead of the network.
-// httptest.NewServer は sandbox で bind できないので RoundTripper を差し替える｡
+// httptest.NewServer は sandbox で bind できないので RoundTripper を差し替える。
 type fakeTransport struct {
 	responses map[string]fakeResponse
 	requests  []*http.Request

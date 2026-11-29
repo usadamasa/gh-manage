@@ -17,7 +17,7 @@ type Settings struct {
 	Prune Prune `yaml:"prune"`
 	Data  Data  `yaml:"data,omitempty"`
 	// ManagedTopic is a topic every managed repository carries so that they can be told apart on GitHub.
-	// plan が desired の topics に足す (topics を宣言していなければ live の topics に足す)｡render には出ない｡
+	// plan が desired の topics に足す (topics を宣言していなければ live の topics に足す)。render には出ない。
 	ManagedTopic      string             `yaml:"managed_topic,omitempty"`
 	Repository        Repository         `yaml:"repository,omitempty"`
 	Topics            []string           `yaml:"topics,omitempty"`
@@ -25,7 +25,7 @@ type Settings struct {
 	Variables         Variables          `yaml:"variables,omitempty"`
 	Secrets           Secrets            `yaml:"secrets,omitempty"`
 	DependabotSecrets Secrets            `yaml:"dependabot_secrets,omitempty"`
-	// Labels は nil (キーを書いていない) なら plan で比べない｡既定ラベルの notice を全リポジトリに出さないため｡
+	// Labels は nil (キーを書いていない) なら plan で比べない。既定ラベルの notice を全リポジトリに出さないため。
 	Labels map[string]Label `yaml:"labels,omitempty"`
 }
 
@@ -39,7 +39,7 @@ type Prune struct {
 }
 
 // Data lists, per kind, resources that gh-manage does not manage but expects to exist.
-// Terraform の data source と同じく作らず消さず (prune でも消さない)､live に無ければ plan をエラーにする｡
+// Terraform の data source と同じく作らず消さず (prune でも消さない)、live に無ければ plan をエラーにする。
 type Data struct {
 	Rulesets          []string `yaml:"rulesets,omitempty"`
 	Variables         []string `yaml:"variables,omitempty"`
@@ -49,15 +49,15 @@ type Data struct {
 }
 
 // Label is an issue label. The map key in Settings.Labels is its name.
-// description を省くと空とみなし､color と description は常に比べる｡
+// description を省くと空とみなし、color と description は常に比べる。
 type Label struct {
 	Color       string `yaml:"color" json:"color"`
 	Description string `yaml:"description,omitempty" json:"description"`
 }
 
 // Repository holds the fields of PATCH /repos/{owner}/{repo}.
-// nil は「宣言していない」を表し､plan で比較しない｡
-// name は rename を防ぐため受け付けない｡
+// nil は「宣言していない」を表し、plan で比較しない。
+// name は rename を防ぐため受け付けない。
 type Repository struct {
 	Description              *string `yaml:"description,omitempty" json:"description,omitempty"`
 	Homepage                 *string `yaml:"homepage,omitempty" json:"homepage,omitempty"`
@@ -109,13 +109,13 @@ type RefName struct {
 	Exclude []string `yaml:"exclude" json:"exclude"`
 }
 
-// Rule is an entry of rules[] in the rulesets API. parameters はそのまま API に渡す｡
+// Rule is an entry of rules[] in the rulesets API. parameters はそのまま API に渡す。
 type Rule struct {
 	Type       string         `yaml:"type" json:"type"`
 	Parameters map[string]any `yaml:"parameters,omitempty" json:"parameters,omitempty"`
 }
 
-// Variable is an Actions variable. 値は平文 (Value) か､plan / apply のときに環境変数から読む (FromEnv)｡
+// Variable is an Actions variable. 値は平文 (Value) か、plan / apply のときに環境変数から読む (FromEnv)。
 type Variable struct {
 	Value   string
 	FromEnv string
@@ -154,7 +154,7 @@ func decodeVariable(name string, val *yaml.Node) (Variable, error) {
 		for i := 0; i+1 < len(val.Content); i += 2 {
 			k, fv := val.Content[i], val.Content[i+1]
 			if k.Value != "from_env" {
-				return Variable{}, fmt.Errorf("line %d: variable %s: field %s は使えない｡値か `from_env` を書く", k.Line, name, k.Value)
+				return Variable{}, fmt.Errorf("line %d: variable %s: field %s は使えない。値か `from_env` を書く", k.Line, name, k.Value)
 			}
 			v.FromEnv = fv.Value
 		}
@@ -176,7 +176,7 @@ func (v Variable) MarshalYAML() (any, error) {
 }
 
 // ResolveEnv fills Value of every from_env variable with lookup(FromEnv).
-// 無い (空も含む) ものがあれば､全部を挙げてエラーにする｡
+// 無い (空も含む) ものがあれば、全部を挙げてエラーにする。
 func (vars Variables) ResolveEnv(lookup func(string) (string, bool)) error {
 	var errs []error
 	for _, name := range sortedKeys(vars) {
@@ -200,7 +200,7 @@ type Secret struct {
 }
 
 // Secrets maps a secret name to where its value comes from.
-// 平文の値を YAML に書けないよう､from_env だけを受け付ける｡
+// 平文の値を YAML に書けないよう、from_env だけを受け付ける。
 type Secrets map[string]Secret
 
 // UnmarshalYAML accepts only `NAME: {from_env: ENV}` (or `NAME: null` in an overlay).
@@ -226,13 +226,13 @@ func (s *Secrets) UnmarshalYAML(node *yaml.Node) error {
 
 func decodeSecret(name string, val *yaml.Node) (Secret, error) {
 	if val.Kind != yaml.MappingNode {
-		return Secret{}, fmt.Errorf("line %d: secret %s: 値は平文で書けない｡`from_env: <環境変数名>` で指定する", val.Line, name)
+		return Secret{}, fmt.Errorf("line %d: secret %s: 値は平文で書けない。`from_env: <環境変数名>` で指定する", val.Line, name)
 	}
 	var secret Secret
 	for i := 0; i+1 < len(val.Content); i += 2 {
 		k, v := val.Content[i], val.Content[i+1]
 		if k.Value != "from_env" {
-			return Secret{}, fmt.Errorf("line %d: secret %s: field %s は使えない｡`from_env` だけを受け付ける", k.Line, name, k.Value)
+			return Secret{}, fmt.Errorf("line %d: secret %s: field %s は使えない。`from_env` だけを受け付ける", k.Line, name, k.Value)
 		}
 		secret.FromEnv = v.Value
 	}
@@ -241,7 +241,7 @@ func decodeSecret(name string, val *yaml.Node) (Secret, error) {
 
 var (
 	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	// topicPattern is GitHub's rule for topics: 小文字の英数字と - で､英数字で始まる 50 文字まで｡
+	// topicPattern is GitHub's rule for topics: 小文字の英数字と - で、英数字で始まる 50 文字まで。
 	topicPattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,49}$`)
 	colorPattern      = regexp.MustCompile(`^[0-9A-Fa-f]{6}$`)
 	visibilities      = []string{"public", "private"}
@@ -274,7 +274,7 @@ func (s *Settings) validate() error {
 	return errors.Join(errs...)
 }
 
-// validateData checks the names of data.<section>. 同じ名前を section にも書くと管理するのかしないのかが決まらない｡
+// validateData checks the names of data.<section>. 同じ名前を section にも書くと管理するのかしないのかが決まらない。
 func validateData(section string, names []string, declared func(string) bool, validName func(kind, name string) error) []error {
 	kind := "data." + section
 	var errs []error
@@ -286,7 +286,7 @@ func validateData(section string, names []string, declared func(string) bool, va
 		}
 		seen[name] = true
 		if declared(name) {
-			errs = append(errs, fmt.Errorf("%s.%s: %s にも宣言されている｡管理するなら data から外す", kind, name, section))
+			errs = append(errs, fmt.Errorf("%s.%s: %s にも宣言されている。管理するなら data から外す", kind, name, section))
 		}
 	}
 	return errs
@@ -360,7 +360,7 @@ func validateSecrets(kind string, secrets Secrets) []error {
 // validateActionsName checks the naming rules of Actions secrets and variables.
 func validateActionsName(kind, name string) error {
 	if !envNamePattern.MatchString(name) || strings.HasPrefix(strings.ToUpper(name), "GITHUB_") {
-		return fmt.Errorf("%s.%s: 名前は英数字と _ で､数字や GITHUB_ で始められない", kind, name)
+		return fmt.Errorf("%s.%s: 名前は英数字と _ で、数字や GITHUB_ で始められない", kind, name)
 	}
 	return nil
 }

@@ -22,7 +22,7 @@ func asMap(v any) map[string]any {
 }
 
 // subset reports whether every key written in desired has the same value in live, recursively.
-// live にだけあるキーは無視する｡desired の空の list / map は live に無くても一致とみなす｡
+// live にだけあるキーは無視する。desired の空の list / map は live に無くても一致とみなす。
 func subset(desired, live any) bool {
 	switch d := desired.(type) {
 	case map[string]any:
@@ -51,7 +51,7 @@ func mapSubset(desired, live map[string]any) bool {
 	return true
 }
 
-// listSubset compares lists element by element: list は丸ごと宣言するので長さも一致させる｡
+// listSubset compares lists element by element: list は丸ごと宣言するので長さも一致させる。
 func listSubset(desired, live []any) bool {
 	if len(desired) != len(live) {
 		return false
@@ -65,7 +65,7 @@ func listSubset(desired, live []any) bool {
 }
 
 // narrow returns live with the keys that subset does not look at removed, so that a diff shows only what the comparison saw.
-// 範囲は subset と同じ: map は desired に無いキーを落とし､list は長さが同じときだけ要素ごとに絞る｡
+// 範囲は subset と同じ: map は desired に無いキーを落とし、list は長さが同じときだけ要素ごとに絞る。
 func narrow(desired, live any) any {
 	switch d := desired.(type) {
 	case map[string]any:
@@ -97,8 +97,8 @@ func narrow(desired, live any) any {
 
 // narrowRules narrows the parameters of each live rule by the desired rule of the same type,
 // and orders the rules as desired does so that the diff shows only parameter changes.
-// desired に parameters が無い rule と desired に無い type は rulesEqual が差分にするので live のまま残し､
-// desired に無い type は live の順で末尾に回す｡
+// desired に parameters が無い rule と desired に無い type は rulesEqual が差分にするので live のまま残し、
+// desired に無い type は live の順で末尾に回す。
 func narrowRules(desired, live any) any {
 	l, ok := live.([]any)
 	if !ok {
@@ -144,7 +144,7 @@ func narrowRules(desired, live any) any {
 }
 
 // rulesEqual matches rules by type and compares their parameters with subset.
-// rules は list 全体を宣言するので､live にだけある type も差分になる｡
+// rules は list 全体を宣言するので、live にだけある type も差分になる。
 func rulesEqual(desired, live any) bool {
 	d, _ := desired.([]any)
 	l, _ := live.([]any)

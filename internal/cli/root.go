@@ -7,7 +7,7 @@ import (
 	"github.com/usadamasa/gh-manage/internal/github"
 )
 
-// clientFactory creates the GitHub client. テストは fake の RoundTripper を持つ client を渡す｡
+// clientFactory creates the GitHub client. テストは fake の RoundTripper を持つ client を渡す。
 type clientFactory func() (*github.Client, error)
 
 func newRootCmd(displayVersion string) *cobra.Command {

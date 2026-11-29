@@ -13,11 +13,11 @@ import (
 	"github.com/usadamasa/gh-manage/internal/reconcile"
 )
 
-// errDrift means plan found differences. main はこれを exit 2 にする｡
+// errDrift means plan found differences. main はこれを exit 2 にする。
 var errDrift = errors.New("differences found")
 
 // ExitCode maps an error returned by Execute to the process exit code:
-// 0 = 成功 (差分なし)､2 = 差分あり､1 = エラー｡
+// 0 = 成功 (差分なし)、2 = 差分あり、1 = エラー。
 func ExitCode(err error) int {
 	switch {
 	case err == nil:
@@ -80,9 +80,9 @@ Exit code: 0 = no difference, 2 = differences found, 1 = error.`,
 type planned struct {
 	owner   string
 	entries []plannedRepo
-	// missingEnv は環境変数が無い from_env variable｡plan は notice で済ませ､apply は書き込み前に止める
+	// missingEnv は環境変数が無い from_env variable。plan は notice で済ませ、apply は書き込み前に止める
 	missingEnv error
-	// missingData は live に無い data｡plan は全リポジトリの plan を出してからエラーにし､apply は書き込み前に止める
+	// missingData は live に無い data。plan は全リポジトリの plan を出してからエラーにし、apply は書き込み前に止める
 	missingData error
 }
 
@@ -145,7 +145,7 @@ func buildPlans(ctx context.Context, cfg *config.Config, client *github.Client) 
 }
 
 // renderAll renders every repository and reads the from_env variables from the environment.
-// 環境変数が無い variable は値を空のまま残し (plan は値を比べない)､全部を挙げた missingEnv で返す｡
+// 環境変数が無い variable は値を空のまま残し (plan は値を比べない)、全部を挙げた missingEnv で返す。
 func renderAll(cfg *config.Config) (rendered map[string]*config.Settings, missingEnv, err error) {
 	rendered = map[string]*config.Settings{}
 	var missing []error

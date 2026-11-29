@@ -371,7 +371,7 @@ func TestVariables_ResolveEnv(t *testing.T) {
 		wantErr []string
 	}{
 		{
-			name: "from_env は環境変数の値を入れ､平文はそのまま",
+			name: "from_env は環境変数の値を入れ、平文はそのまま",
 			vars: Variables{"ID": {FromEnv: "CLIENT_ID"}, "GO": {Value: "1.27"}},
 			want: Variables{"ID": {Value: "Iv23", FromEnv: "CLIENT_ID"}, "GO": {Value: "1.27"}},
 		},

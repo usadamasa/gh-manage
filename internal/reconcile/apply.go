@@ -12,7 +12,7 @@ import (
 // ActionOp is what an Action writes.
 type ActionOp string
 
-// Operations of an Action. 呼び出し側 (cli) が github.Client のメソッドに対応付けて実行する｡
+// Operations of an Action. 呼び出し側 (cli) が github.Client のメソッドに対応付けて実行する。
 const (
 	ActCreateRepository ActionOp = "create_repository"
 	ActUpdateRepository ActionOp = "update_repository"
@@ -31,12 +31,12 @@ const (
 // Kinds as they appear in Change.Kind (and Action.Kind for secrets).
 const (
 	KindSecret           = "secret"
-	KindDependabotSecret = "dependabot_secret" // #nosec G101 -- 種類の名前で､資格情報ではない
+	KindDependabotSecret = "dependabot_secret" // #nosec G101 -- 種類の名前で、資格情報ではない
 	KindLabel            = "label"
 )
 
-// Action is one write to GitHub. 使うフィールドは Op で決まる｡
-// secret の値は持たない｡cli が Secret.FromEnv の環境変数から読む｡
+// Action is one write to GitHub. 使うフィールドは Op で決まる。
+// secret の値は持たない。cli が Secret.FromEnv の環境変数から読む。
 type Action struct {
 	Op         ActionOp
 	Repository config.Repository // ActCreateRepository
@@ -51,7 +51,7 @@ type Action struct {
 }
 
 // CheckPublish rejects plans that turn a private repository public.
-// apply の前に呼び､--allow-publish が無ければ 1 件も書き込まずに止める｡
+// apply の前に呼び、--allow-publish が無ければ 1 件も書き込まずに止める。
 func CheckPublish(plans []RepoPlan) error {
 	var errs []error
 	for _, p := range plans {
@@ -65,8 +65,8 @@ func CheckPublish(plans []RepoPlan) error {
 }
 
 // Actions turns the changes of p into writes, in order.
-// desired は p を作ったときの宣言で､ruleset は宣言全体を書き込む｡
-// secret は値の差分が見えないので､宣言したものを差分の有無にかかわらず毎回書き直す｡
+// desired は p を作ったときの宣言で、ruleset は宣言全体を書き込む。
+// secret は値の差分が見えないので、宣言したものを差分の有無にかかわらず毎回書き直す。
 func Actions(p RepoPlan, desired *config.Settings) ([]Action, error) {
 	if p.Skipped {
 		return nil, nil
@@ -141,7 +141,7 @@ func createActions(desired *config.Settings) ([]Action, error) {
 	}
 	acts = append(acts, secretActions(KindSecret, nil, desired.Secrets)...)
 	acts = append(acts, secretActions(KindDependabotSecret, nil, desired.DependabotSecrets)...)
-	// auto_init で既定ラベルが付くので､同名があっても書けるよう upsert にする
+	// auto_init で既定ラベルが付くので、同名があっても書けるよう upsert にする
 	for _, name := range sortedKeys(desired.Labels) {
 		acts = append(acts, Action{Op: ActUpsertLabel, Name: name, Label: desired.Labels[name]})
 	}

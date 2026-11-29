@@ -23,8 +23,8 @@ type Config struct {
 // A file under repos/ means the repository is managed. Each file is decoded
 // strictly into Settings so that a typo fails here, not at apply.
 //
-// os.Root は使わない｡Go 1.24 の os.Root には未修正の脆弱性があり govulncheck が落ちる｡
-// dir は利用者が指定する settings ディレクトリそのものなので､閉じ込める必要も無い｡
+// os.Root は使わない。Go 1.24 の os.Root には未修正の脆弱性があり govulncheck が落ちる。
+// dir は利用者が指定する settings ディレクトリそのものなので、閉じ込める必要も無い。
 func Load(dir string) (*Config, error) {
 	base, settings, err := loadFile(filepath.Join(dir, "base.yaml"))
 	if err != nil {

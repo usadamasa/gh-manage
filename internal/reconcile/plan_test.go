@@ -34,7 +34,7 @@ func readSettings(t *testing.T, path string) *config.Settings {
 }
 
 // TestPlan_Golden compares plans of testdata/plan/<case>/{desired,live}.yaml with want.txt.
-// live.yaml が無いケースはリポジトリが存在しない扱い｡
+// live.yaml が無いケースはリポジトリが存在しない扱い。
 func TestPlan_Golden(t *testing.T) {
 	dirs, err := filepath.Glob("testdata/plan/*")
 	if err != nil {

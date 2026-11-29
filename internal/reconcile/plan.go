@@ -50,9 +50,9 @@ func Skip(repo, reason string) RepoPlan {
 	return RepoPlan{Repo: repo, Skipped: true, Notices: []string{reason}}
 }
 
-// Plan compares desired with live. live が nil ならリポジトリが存在しない｡
+// Plan compares desired with live. live が nil ならリポジトリが存在しない。
 //
-// 比較の原則は 1 つ: desired に書いたキーが live と一致すれば同じ｡live にだけあるキーは無視する｡
+// 比較の原則は 1 つ: desired に書いたキーが live と一致すれば同じ。live にだけあるキーは無視する。
 func Plan(repo string, desired, live *config.Settings) RepoPlan {
 	p := &RepoPlan{Repo: repo}
 	if live == nil {
@@ -69,7 +69,7 @@ func Plan(repo string, desired, live *config.Settings) RepoPlan {
 	return *p
 }
 
-// CheckData reports every data resource that live does not have. live が nil ならリポジトリが無いので全部無い｡
+// CheckData reports every data resource that live does not have. live が nil ならリポジトリが無いので全部無い。
 func CheckData(repo string, desired, live *config.Settings) error {
 	if live == nil {
 		live = &config.Settings{}
@@ -126,7 +126,7 @@ func (p *RepoPlan) planRepository(desired, live config.Repository) {
 }
 
 // desiredTopics returns the topics a repository should have: the declared ones plus the managed topic.
-// topics を宣言していなければ live の topics を土台にして marker だけ足す｡どちらも無ければ nil (比べない)｡
+// topics を宣言していなければ live の topics を土台にして marker だけ足す。どちらも無ければ nil (比べない)。
 func desiredTopics(desired *config.Settings, live []string) []string {
 	if desired.ManagedTopic == "" {
 		return desired.Topics
@@ -194,7 +194,7 @@ func (p *RepoPlan) planVariables(desired, live *config.Settings) {
 		case !ok:
 			p.add(Change{Op: OpCreate, Kind: "variable", Name: name})
 		case d.FromEnv != "" && d.Value == "":
-			// 環境変数が無いと値が分からない｡apply はこの状態で止まるので､plan は比べずに進める
+			// 環境変数が無いと値が分からない。apply はこの状態で止まるので、plan は比べずに進める
 			p.Notices = append(p.Notices, fmt.Sprintf("variable %s は環境変数 %s が無いので値を比べない", name, d.FromEnv))
 		case l.Value != d.Value:
 			p.add(Change{Op: OpUpdate, Kind: "variable", Name: name, Old: l.Value, New: d.Value})
@@ -222,7 +222,7 @@ func (p *RepoPlan) planSecrets(kind, section string, desired, live config.Secret
 }
 
 // planLabels compares color (大文字小文字を問わない) and description by name.
-// labels を宣言していなければ比べない｡どのリポジトリにもある既定ラベルを notice に出さないため｡
+// labels を宣言していなければ比べない。どのリポジトリにもある既定ラベルを notice に出さないため。
 func (p *RepoPlan) planLabels(desired, live *config.Settings) {
 	if desired.Labels == nil {
 		return
