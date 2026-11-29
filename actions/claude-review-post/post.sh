@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# verdict.sh の判定を、PR のレビューのコメント (event は COMMENT) と head SHA の commit status に書く。
+# 続けて、リスクのラベル (risk: low / risk: high) を付けて反対側を外し、起点のラベル (TRIGGER_LABEL) を外し、
+# claude-review が前に書いたレビューを OUTDATED で隠す。ラベルを付け直せば、同じ PR をもう一度レビューできる。
+# approve も request changes もしない。status の context は claude-review で、必須の check にはしない。
+#
+# 入力 (env): REPO (owner/name), PR_NUMBER, HEAD_SHA, RUN_URL, WORK_DIR (絶対パス), TRIGGER_LABEL,
+#             VERDICT (verdict.sh の出力。空なら error の high)
+set -euo pipefail
+
+: "${REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${WORK_DIR:?}" "${TRIGGER_LABEL:?}"
+if [[ "$WORK_DIR" != /* ]]; then
+  printf 'post: WORK_DIR must be absolute: %s\n' "$WORK_DIR" >&2
+  exit 2
+fi
+readonly CONTEXT=claude-review
+# レビューの本文の先頭に置き、claude-review が書いたレビューを見分ける
+readonly MARKER='<!-- claude-review -->'
+
+verdict=${VERDICT:-}
+readonly SHAPE='(.risk | IN("low", "high")) and (.risk_reason | type == "string") and (.summary | type == "string")
+  and (.findings | type == "array") and (.paths | type == "array") and (.review_error | type == "string")'
+if [ -z "$verdict" ] || ! printf '%s' "$verdict" | jq -e "$SHAPE" > /dev/null; then
+  verdict=$(jq -cn '"レビューの job から結果を受け取れなかった" as $why
+    | {risk: "high", source: "error", risk_reason: $why, claude_risk: null, summary: "", findings: [], paths: [],
+       review_error: $why}')
+fi
+readonly verdict
+
+mkdir -p "$WORK_DIR"
+printf '%s' "$verdict" | jq -r --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg marker "$MARKER" '
+  # パスも指摘も PR の側が決められる。mention を通知させず、code span を閉じさせない。
+  # Claude が認証情報に触れた場合に備え、GitHub と Anthropic の token の形をした文字列は伏せる
+  def esc:
+    gsub("(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,})"; "[redacted]")
+    | gsub("@"; "@​");
+  def code: gsub("`"; "'\''") | esc;
+  $marker,
+  "## claude-review",
+  "",
+  "対象: `\($sha)`",
+  "",
+  "### 要約",
+  "",
+  (if .review_error != "" then "レビューを得られなかった: \(.review_error | esc)"
+   else (.summary | esc) end),
+  "",
+  "### 指摘",
+  "",
+  (if (.findings | length) == 0 then "なし"
+   else (.findings[]
+     | "- **\(.severity)** [\(.aspect)] `\(.path | code)\(if .line then ":\(.line)" else "" end)`",
+       "  - 問題: \(.problem | esc)",
+       "  - 直し方: \(.suggestion | esc)")
+   end),
+  "",
+  "### リスク: \(.risk)",
+  "",
+  "- 理由: \(.risk_reason | esc)",
+  "- 出どころ: \(.source)",
+  (if .claude_risk != null and .claude_risk != .risk then "- Claude の判定: \(.claude_risk)" else empty end),
+  (if (.paths | length) > 0 then "- 固定パス:", (.paths[] | "  - `\(code)`") else empty end),
+  "- 実行: \($run)",
+  "",
+  "このレビューは計測用で、マージを止めない。"
+' > "$WORK_DIR/review.md"
+
+risk=$(printf '%s' "$verdict" | jq -r .risk)
+source=$(printf '%s' "$verdict" | jq -r .source)
+readonly risk source
+
+gh api --method POST "repos/$REPO/pulls/$PR_NUMBER/reviews" \
+  -f event=COMMENT -f commit_id="$HEAD_SHA" -F body=@"$WORK_DIR/review.md" > "$WORK_DIR/new-review.json"
+new_review_id=$(jq -r .node_id "$WORK_DIR/new-review.json")
+readonly new_review_id
+
+# high でも state は success にする。必須でない check でも failure は PR を赤く見せるため、risk は description で示す
+gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
+  -f state=success -f context="$CONTEXT" -f description="risk: $risk ($source)" -f target_url="$RUN_URL" > /dev/null
+
+# risk のラベルは gh-manage で宣言する。まだ無いリポジトリや付与・除去の失敗では warning だけにし、job を止めない
+# (存在を先に確かめ、issues API に宣言の無いラベルを作らせない)。
+# 反対側の除去は付与の成否に関わらず行う。high の PR に前の risk: low を残さない
+risk_label="risk: $risk"
+if [ "$risk" = low ]; then
+  stale_label="risk: high"
+else
+  stale_label="risk: low"
+fi
+readonly risk_label stale_label
+risk_path=$(jq -rn --arg label "$risk_label" '$label | @uri')
+stale_path=$(jq -rn --arg label "$stale_label" '$label | @uri')
+readonly risk_path stale_path
+if ! out=$(gh api "repos/$REPO/labels/$risk_path" 2>&1); then
+  printf '::warning::label %s is not available, skip adding it: %s\n' "$risk_label" "$out"
+elif ! out=$(gh api --method POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$risk_label" 2>&1); then
+  printf '::warning::failed to add label %s: %s\n' "$risk_label" "$out"
+fi
+if ! out=$(gh api "repos/$REPO/issues/$PR_NUMBER/labels" 2>&1); then
+  printf '::warning::failed to list labels of the pull request, skip removing %s: %s\n' "$stale_label" "$out"
+elif printf '%s' "$out" | jq -e --arg label "$stale_label" 'any(.[]; .name == $label)' > /dev/null; then
+  if ! out=$(gh api --method DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$stale_path" 2>&1); then
+    printf '::warning::failed to remove label %s: %s\n' "$stale_label" "$out"
+  fi
+fi
+
+trigger_path=$(jq -rn --arg label "$TRIGGER_LABEL" '$label | @uri')
+readonly trigger_path
+gh api --method DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$trigger_path" > /dev/null
+
+# 前に書いたレビューを隠し、最新の 1 件だけを見せる。対象は、この token (viewer) が書き、
+# 本文がマーカーで始まり、まだ隠していないレビュー。PullRequestReview は Minimizable を実装する
+# shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
+readonly REVIEWS_QUERY='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id viewerDidAuthor isMinimized body } } } } }'
+# shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
+readonly MINIMIZE_MUTATION='mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }'
+gh api graphql -f query="$REVIEWS_QUERY" -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$PR_NUMBER" \
+  > "$WORK_DIR/reviews.json"
+jq -r --arg marker "$MARKER" --arg new "$new_review_id" '
+  .data.repository.pullRequest.reviews.nodes[]
+  | select(.viewerDidAuthor and (.isMinimized | not) and .id != $new and (.body | startswith($marker)))
+  | .id
+' "$WORK_DIR/reviews.json" > "$WORK_DIR/outdated-reviews.txt"
+while IFS= read -r review_id; do
+  gh api graphql -f query="$MINIMIZE_MUTATION" -f id="$review_id" > /dev/null
+done < "$WORK_DIR/outdated-reviews.txt"

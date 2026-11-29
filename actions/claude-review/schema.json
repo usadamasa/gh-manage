@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings", "risk", "risk_reason"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "変更の内容とレビュー全体の所見の要約"
+    },
+    "findings": {
+      "type": "array",
+      "description": "直すべき指摘。無ければ空の配列",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["aspect", "severity", "path", "problem", "suggestion"],
+        "properties": {
+          "aspect": {
+            "type": "string",
+            "enum": ["correctness", "design", "readability", "testing", "security", "documentation"],
+            "description": "正しさ (バグ)、設計と責務、読みやすさ、テスト、セキュリティ、ドキュメントとの整合のどれか"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["must", "should", "nit"],
+            "description": "must はマージ前に直す、should は直した方がよい、nit は好み"
+          },
+          "path": { "type": "string", "minLength": 1 },
+          "line": { "type": "integer", "minimum": 1 },
+          "problem": { "type": "string", "minLength": 1, "description": "何がなぜ問題か" },
+          "suggestion": { "type": "string", "minLength": 1, "description": "直し方" }
+        }
+      }
+    },
+    "risk": {
+      "type": "string",
+      "enum": ["low", "high"],
+      "description": "人のレビューを経ずにマージしてよい変更なら low、それ以外は high"
+    },
+    "risk_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "risk をそう判定した理由"
+    }
+  }
+}

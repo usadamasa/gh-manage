@@ -1,0 +1,29 @@
+# 差分がこのどれかに当たる PR は、Claude のレビューの結果にかかわらずリスクを high に固定する。
+# 対象は実行されるファイルと設定。指示の文章 (CLAUDE.md、AGENTS.md、skill と references の md) は含めず、
+# 文言だけの変更か規則を変える変更かを Claude に判定させる。
+# どのリポジトリにも共通のパターンだけを置き、リポジトリ固有のものは action の入力 high-risk-paths で足す。
+# 1 行 1 つの拡張正規表現 (grep -Ei)。リポジトリのルートからのパス全体に当てる。# で始まる行と空行は読まない。
+# パターンが 1 つも無いと match-paths.sh は exit 2 で止まる (全ての PR を low 側へ通さない)。
+
+# workflow・actions.lock・dependabot と、このレビューを呼ぶ workflow (high-risk-paths の入力を含む)
+^\.github/
+
+# Claude Code の hook・settings・script (.claude/ の下の md は含めない)
+^\.claude/hooks/
+^\.claude/.*\.(json|jsonc|sh|bash|zsh|py|js|mjs|cjs|ts|go|rb|toml|ya?ml)$
+(^|/)\.mcp\.json$
+(^|/)settings[^/]*\.json$
+
+# lockfile と依存の宣言
+(^|/)go\.(mod|sum)$
+(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|flake\.lock|Cargo\.lock|uv\.lock)$
+
+# テストと lint の設定
+(^|/)\.golangci\.ya?ml$
+(^|/)\.textlintrc
+(^|/)\.shellcheckrc$
+(^|/)\.markdownlint
+(^|/)\.pre-commit-config\.ya?ml$
+(^|/)Taskfile\.ya?ml$
+(^|/)\.envrc$
+(^|/)flake\.nix$
