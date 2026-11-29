@@ -1,0 +1,5 @@
+prune:
+  actions_policies: true
+data:
+  actions_policies:
+    - kept

@@ -60,6 +60,29 @@ func TestWrites(t *testing.T) {
 			want: []string{`DELETE repos/o/r/rulesets/7`},
 		},
 		{
+			name: "UpsertActionsPolicy は既存なら PUT",
+			do: func(c *Client) error {
+				return c.UpsertActionsPolicy(context.Background(), "o", "r", "prt", config.ActionsPolicy{
+					Enforcement: "active",
+					Conditions:  &config.ActionsPolicyConditions{WorkflowPath: &config.WorkflowPath{Include: []string{"a.yml"}, Exclude: []string{}}},
+					Rules:       []config.Rule{{Type: "restrict_action_events", Parameters: map[string]any{"allowed_events": []string{"pull_request_target"}}}},
+				})
+			},
+			want: []string{`PUT repos/o/r/actions/policies/3 {"enforcement":"active","conditions":{"workflow_path":{"include":["a.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],"name":"prt"}`},
+		},
+		{
+			name: "UpsertActionsPolicy は無ければ POST (enterprise の同名は見ない)",
+			do: func(c *Client) error {
+				return c.UpsertActionsPolicy(context.Background(), "o", "r", "ent", config.ActionsPolicy{Enforcement: "disabled"})
+			},
+			want: []string{`POST repos/o/r/actions/policies {"enforcement":"disabled","name":"ent"}`},
+		},
+		{
+			name: "DeleteActionsPolicy は名前から id を引いて DELETE",
+			do:   func(c *Client) error { return c.DeleteActionsPolicy(context.Background(), "o", "r", "prt") },
+			want: []string{`DELETE repos/o/r/actions/policies/3`},
+		},
+		{
 			name: "CreateVariable は POST",
 			do:   func(c *Client) error { return c.CreateVariable(context.Background(), "o", "r", "GO", "1.27") },
 			want: []string{`POST repos/o/r/actions/variables {"name":"GO","value":"1.27"}`},
@@ -107,13 +130,19 @@ func TestWrites(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c, ft := newTestClient(t, map[string]fakeResponse{
-				"GET repos/o/r/rulesets?per_page=100":     rulesetList,
-				"PATCH repos/o/r":                         {body: `{}`},
-				"POST user/repos":                         {status: http.StatusCreated, body: `{}`},
-				"PUT repos/o/r/topics":                    {body: `{}`},
-				"PUT repos/o/r/rulesets/7":                {body: `{}`},
-				"POST repos/o/r/rulesets":                 {status: http.StatusCreated, body: `{}`},
-				"DELETE repos/o/r/rulesets/7":             {status: http.StatusNoContent},
+				"GET repos/o/r/rulesets?per_page=100": rulesetList,
+				"PATCH repos/o/r":                     {body: `{}`},
+				"POST user/repos":                     {status: http.StatusCreated, body: `{}`},
+				"PUT repos/o/r/topics":                {body: `{}`},
+				"PUT repos/o/r/rulesets/7":            {body: `{}`},
+				"POST repos/o/r/rulesets":             {status: http.StatusCreated, body: `{}`},
+				"DELETE repos/o/r/rulesets/7":         {status: http.StatusNoContent},
+				"GET repos/o/r/actions/policies?per_page=100": {
+					body: `{"total_count":2,"policies":[{"id":3,"name":"prt","source_type":"Repository"},{"id":5,"name":"ent","source_type":"Enterprise"}]}`,
+				},
+				"PUT repos/o/r/actions/policies/3":        {body: `{}`},
+				"POST repos/o/r/actions/policies":         {status: http.StatusCreated, body: `{}`},
+				"DELETE repos/o/r/actions/policies/3":     {status: http.StatusNoContent},
 				"POST repos/o/r/actions/variables":        {status: http.StatusCreated, body: `{}`},
 				"PATCH repos/o/r/actions/variables/GO":    {status: http.StatusNoContent},
 				"DELETE repos/o/r/actions/variables/GO":   {status: http.StatusNoContent},
@@ -142,6 +171,13 @@ func TestLabelPath_Escaped(t *testing.T) {
 	}
 	if got, want := ft.requests[0].URL.EscapedPath(), "/repos/o/r/labels/area:%20a%2Fb"; got != want {
 		t.Errorf("path = %q, want %q", got, want)
+	}
+}
+
+func TestDeleteActionsPolicy_NotFound(t *testing.T) {
+	c, _ := newTestClient(t, map[string]fakeResponse{"GET repos/o/r/actions/policies?per_page=100": {body: `{"total_count":0,"policies":[]}`}})
+	if err := c.DeleteActionsPolicy(context.Background(), "o", "r", "missing"); err == nil {
+		t.Error("DeleteActionsPolicy() error = nil, want error")
 	}
 }
 

@@ -46,6 +46,7 @@ func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config
 	steps := []func() error{
 		func() error { return c.readRepository(ctx, prefix, s) },
 		func() error { return c.readRulesets(ctx, prefix, s) },
+		func() error { return c.readActionsPolicies(ctx, prefix, s) },
 		func() error { return c.readVariables(ctx, prefix, s) },
 		func() (err error) { s.Secrets, err = c.readSecretNames(ctx, prefix+"/actions/secrets"); return err },
 		func() (err error) {
@@ -95,6 +96,48 @@ func (c *Client) readRulesets(ctx context.Context, prefix string, s *config.Sett
 			s.Rulesets = map[string]config.Ruleset{}
 		}
 		s.Rulesets[rs.Name] = detail
+	}
+	return nil
+}
+
+// actionsPolicyEntry is an entry of GET /repos/{owner}/{repo}/actions/policies. 一覧が中身まで返すので個別に GET しない。
+type actionsPolicyEntry struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	SourceType string `json:"source_type"`
+	config.ActionsPolicy
+}
+
+// listActionsPolicies lists the policies defined on the repository itself (上位から継承したものは除く)。
+func (c *Client) listActionsPolicies(ctx context.Context, prefix string) ([]actionsPolicyEntry, error) {
+	var out []actionsPolicyEntry
+	err := c.getPages(ctx, prefix+"/actions/policies?per_page=100", func(body []byte) error {
+		var page struct {
+			Policies []actionsPolicyEntry `json:"policies"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return fmt.Errorf("decode: %w", err)
+		}
+		for _, p := range page.Policies {
+			if p.SourceType == "Repository" {
+				out = append(out, p)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (c *Client) readActionsPolicies(ctx context.Context, prefix string, s *config.Settings) error {
+	list, err := c.listActionsPolicies(ctx, prefix)
+	if err != nil {
+		return err
+	}
+	for _, p := range list {
+		if s.ActionsPolicies == nil {
+			s.ActionsPolicies = map[string]config.ActionsPolicy{}
+		}
+		s.ActionsPolicies[p.Name] = p.ActionsPolicy
 	}
 	return nil
 }

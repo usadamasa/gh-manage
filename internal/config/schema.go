@@ -18,13 +18,15 @@ type Settings struct {
 	Data  Data  `yaml:"data,omitempty"`
 	// ManagedTopic is a topic every managed repository carries so that they can be told apart on GitHub.
 	// plan が desired の topics に足す (topics を宣言していなければ live の topics に足す)。render には出ない。
-	ManagedTopic      string             `yaml:"managed_topic,omitempty"`
-	Repository        Repository         `yaml:"repository,omitempty"`
-	Topics            []string           `yaml:"topics,omitempty"`
-	Rulesets          map[string]Ruleset `yaml:"rulesets,omitempty"`
-	Variables         Variables          `yaml:"variables,omitempty"`
-	Secrets           Secrets            `yaml:"secrets,omitempty"`
-	DependabotSecrets Secrets            `yaml:"dependabot_secrets,omitempty"`
+	ManagedTopic string             `yaml:"managed_topic,omitempty"`
+	Repository   Repository         `yaml:"repository,omitempty"`
+	Topics       []string           `yaml:"topics,omitempty"`
+	Rulesets     map[string]Ruleset `yaml:"rulesets,omitempty"`
+	// ActionsPolicies は repository の Actions policy (workflow execution protections)。キーが policy の名前。
+	ActionsPolicies   map[string]ActionsPolicy `yaml:"actions_policies,omitempty"`
+	Variables         Variables                `yaml:"variables,omitempty"`
+	Secrets           Secrets                  `yaml:"secrets,omitempty"`
+	DependabotSecrets Secrets                  `yaml:"dependabot_secrets,omitempty"`
 	// Labels は nil (キーを書いていない) なら plan で比べない。既定ラベルの notice を全リポジトリに出さないため。
 	Labels map[string]Label `yaml:"labels,omitempty"`
 }
@@ -32,6 +34,7 @@ type Settings struct {
 // Prune decides, per kind, whether resources that are not declared are deleted. Default false.
 type Prune struct {
 	Rulesets          bool `yaml:"rulesets"`
+	ActionsPolicies   bool `yaml:"actions_policies"`
 	Variables         bool `yaml:"variables"`
 	Secrets           bool `yaml:"secrets"`
 	DependabotSecrets bool `yaml:"dependabot_secrets"`
@@ -42,6 +45,7 @@ type Prune struct {
 // Terraform の data source と同じく作らず消さず (prune でも消さない)、live に無ければ plan をエラーにする。
 type Data struct {
 	Rulesets          []string `yaml:"rulesets,omitempty"`
+	ActionsPolicies   []string `yaml:"actions_policies,omitempty"`
 	Variables         []string `yaml:"variables,omitempty"`
 	Secrets           []string `yaml:"secrets,omitempty"`
 	DependabotSecrets []string `yaml:"dependabot_secrets,omitempty"`
@@ -113,6 +117,26 @@ type RefName struct {
 type Rule struct {
 	Type       string         `yaml:"type" json:"type"`
 	Parameters map[string]any `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+}
+
+// ActionsPolicy is a repository Actions policy. The map key in Settings.ActionsPolicies is its name.
+// restrict_action_events の allowed_events は許すイベントの allowlist で、書かないイベントは止まる。
+type ActionsPolicy struct {
+	Enforcement string                   `yaml:"enforcement" json:"enforcement"`
+	Conditions  *ActionsPolicyConditions `yaml:"conditions,omitempty" json:"conditions,omitempty"`
+	Rules       []Rule                   `yaml:"rules,omitempty" json:"rules,omitempty"`
+}
+
+// ActionsPolicyConditions is the conditions object of a repository Actions policy.
+// 省くと全 workflow が対象になる。
+type ActionsPolicyConditions struct {
+	WorkflowPath *WorkflowPath `yaml:"workflow_path,omitempty" json:"workflow_path,omitempty"`
+}
+
+// WorkflowPath is conditions.workflow_path of the Actions policies API (workflow のパスか glob)。
+type WorkflowPath struct {
+	Include []string `yaml:"include" json:"include"`
+	Exclude []string `yaml:"exclude" json:"exclude"`
 }
 
 // Variable is an Actions variable. 値は平文 (Value) か、plan / apply のときに環境変数から読む (FromEnv)。
@@ -247,6 +271,8 @@ var (
 	visibilities      = []string{"public", "private"}
 	rulesetTargets    = []string{"branch", "tag", "push"}
 	rulesetEnforcemts = []string{"active", "evaluate", "disabled"}
+	// actionsPolicyEnforcements: evaluate は API の説明では GitHub Enterprise だけで使える
+	actionsPolicyEnforcements = []string{"active", "evaluate", "disabled"}
 )
 
 // validate checks values that decoding into Settings alone cannot.
@@ -265,8 +291,10 @@ func (s *Settings) validate() error {
 	errs = append(errs, validateSecrets("secrets", s.Secrets)...)
 	errs = append(errs, validateSecrets("dependabot_secrets", s.DependabotSecrets)...)
 	errs = append(errs, validateRulesets(s.Rulesets)...)
+	errs = append(errs, validateActionsPolicies(s.ActionsPolicies)...)
 	errs = append(errs, validateLabels(s.Labels)...)
 	errs = append(errs, validateData("rulesets", s.Data.Rulesets, hasKey(s.Rulesets), validateNonEmptyName)...)
+	errs = append(errs, validateData("actions_policies", s.Data.ActionsPolicies, hasKey(s.ActionsPolicies), validateNonEmptyName)...)
 	errs = append(errs, validateData("variables", s.Data.Variables, hasKey(s.Variables), validateActionsName)...)
 	errs = append(errs, validateData("secrets", s.Data.Secrets, hasKey(s.Secrets), validateActionsName)...)
 	errs = append(errs, validateData("dependabot_secrets", s.Data.DependabotSecrets, hasKey(s.DependabotSecrets), validateActionsName)...)
@@ -346,6 +374,33 @@ func validateRulesets(rulesets map[string]Ruleset) []error {
 	return errs
 }
 
+func validateActionsPolicies(policies map[string]ActionsPolicy) []error {
+	var errs []error
+	for _, name := range sortedKeys(policies) {
+		path := "actions_policies." + name
+		if name == "" {
+			errs = append(errs, errors.New("actions_policies: 名前が空"))
+		}
+		p := policies[name]
+		if !slices.Contains(actionsPolicyEnforcements, p.Enforcement) {
+			errs = append(errs, fmt.Errorf("%s.enforcement: %q は %v のどれかにする", path, p.Enforcement, actionsPolicyEnforcements))
+		}
+		errs = append(errs, validateRuleTypes(path, p.Rules)...)
+	}
+	return errs
+}
+
+// validateRuleTypes requires type on every rule. 中身の parameters はそのまま API に渡す。
+func validateRuleTypes(path string, rules []Rule) []error {
+	var errs []error
+	for i, rule := range rules {
+		if rule.Type == "" {
+			errs = append(errs, fmt.Errorf("%s.rules[%d].type: 必須", path, i))
+		}
+	}
+	return errs
+}
+
 func validateSecrets(kind string, secrets Secrets) []error {
 	var errs []error
 	for _, name := range sortedKeys(secrets) {
@@ -373,12 +428,7 @@ func (r Ruleset) validate(path string) []error {
 	if !slices.Contains(rulesetEnforcemts, r.Enforcement) {
 		errs = append(errs, fmt.Errorf("%s.enforcement: %q は %v のどれかにする", path, r.Enforcement, rulesetEnforcemts))
 	}
-	for i, rule := range r.Rules {
-		if rule.Type == "" {
-			errs = append(errs, fmt.Errorf("%s.rules[%d].type: 必須", path, i))
-		}
-	}
-	return errs
+	return append(errs, validateRuleTypes(path, r.Rules)...)
 }
 
 // Encode encodes v (Settings or a map of them) as YAML with 2-space indentation.

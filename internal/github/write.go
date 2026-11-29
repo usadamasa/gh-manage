@@ -101,6 +101,46 @@ func (c *Client) rulesetIDs(ctx context.Context, prefix string) (map[string]int6
 	return ids, nil
 }
 
+// UpsertActionsPolicy updates the repository Actions policy called policyName, or creates it.
+func (c *Client) UpsertActionsPolicy(ctx context.Context, owner, repo, policyName string, p config.ActionsPolicy) error {
+	prefix := "repos/" + owner + "/" + repo
+	list, err := c.listActionsPolicies(ctx, prefix)
+	if err != nil {
+		return err
+	}
+	body := struct {
+		config.ActionsPolicy
+		Name string `json:"name"`
+	}{p, policyName}
+	if id, ok := actionsPolicyID(list, policyName); ok {
+		return c.send(ctx, http.MethodPut, fmt.Sprintf("%s/actions/policies/%d", prefix, id), body)
+	}
+	return c.send(ctx, http.MethodPost, prefix+"/actions/policies", body)
+}
+
+// DeleteActionsPolicy deletes the repository Actions policy called policyName.
+func (c *Client) DeleteActionsPolicy(ctx context.Context, owner, repo, policyName string) error {
+	prefix := "repos/" + owner + "/" + repo
+	list, err := c.listActionsPolicies(ctx, prefix)
+	if err != nil {
+		return err
+	}
+	id, ok := actionsPolicyID(list, policyName)
+	if !ok {
+		return fmt.Errorf("%s/%s: actions policy %q が無い", owner, repo, policyName)
+	}
+	return c.send(ctx, http.MethodDelete, fmt.Sprintf("%s/actions/policies/%d", prefix, id), nil)
+}
+
+func actionsPolicyID(list []actionsPolicyEntry, name string) (int64, bool) {
+	for _, p := range list {
+		if p.Name == name {
+			return p.ID, true
+		}
+	}
+	return 0, false
+}
+
 // UpsertLabel updates the label called labelName, or creates it.
 func (c *Client) UpsertLabel(ctx context.Context, owner, repo, labelName string, l config.Label) error {
 	prefix := "repos/" + owner + "/" + repo + "/labels"

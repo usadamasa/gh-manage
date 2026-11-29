@@ -145,6 +145,14 @@ func TestFetchSettings(t *testing.T) {
 				"conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
 				"rules":[{"type":"deletion"},{"type":"pull_request","parameters":{"required_approving_review_count":0}}]}`,
 		},
+		"GET repos/o/r/actions/policies?per_page=100": {
+			body: `{"total_count":2,"policies":[
+				{"id":3,"name":"allow-prt","target":"actions","source_type":"Repository","source":"o/r","enforcement":"active",
+					"conditions":{"workflow_path":{"include":[".github/workflows/a.yml"],"exclude":[]}},
+					"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],
+					"node_id":"x","created_at":"2026-11-29T00:00:00Z","updated_at":"2026-11-29T00:00:00Z"},
+				{"id":4,"name":"org","target":"actions","source_type":"Enterprise","source":"e","enforcement":"active"}]}`,
+		},
 		"GET repos/o/r/actions/variables?per_page=30": {
 			body: `{"total_count":1,"variables":[{"name":"GO_VERSION","value":"1.25"}]}`,
 		},
@@ -185,6 +193,18 @@ func TestFetchSettings(t *testing.T) {
 				Rules: []config.Rule{
 					{Type: "deletion"},
 					{Type: "pull_request", Parameters: map[string]any{"required_approving_review_count": float64(0)}},
+				},
+			},
+		},
+		ActionsPolicies: map[string]config.ActionsPolicy{
+			"allow-prt": {
+				Enforcement: "active",
+				Conditions: &config.ActionsPolicyConditions{WorkflowPath: &config.WorkflowPath{
+					Include: []string{".github/workflows/a.yml"},
+					Exclude: []string{},
+				}},
+				Rules: []config.Rule{
+					{Type: "restrict_action_events", Parameters: map[string]any{"allowed_events": []any{"pull_request_target"}}},
 				},
 			},
 		},

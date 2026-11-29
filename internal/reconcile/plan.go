@@ -62,6 +62,7 @@ func Plan(repo string, desired, live *config.Settings) RepoPlan {
 	p.planRepository(desired.Repository, live.Repository)
 	p.planTopics(desiredTopics(desired, live.Topics), live.Topics)
 	p.planRulesets(desired, live)
+	p.planActionsPolicies(desired, live)
 	p.planVariables(desired, live)
 	p.planSecrets(KindSecret, "secrets", desired.Secrets, live.Secrets, desired.Data.Secrets, desired.Prune.Secrets)
 	p.planSecrets(KindDependabotSecret, "dependabot_secrets", desired.DependabotSecrets, live.DependabotSecrets, desired.Data.DependabotSecrets, desired.Prune.DependabotSecrets)
@@ -76,6 +77,7 @@ func CheckData(repo string, desired, live *config.Settings) error {
 	}
 	var errs []error
 	errs = append(errs, missingData(repo, "ruleset", desired.Data.Rulesets, live.Rulesets)...)
+	errs = append(errs, missingData(repo, KindActionsPolicy, desired.Data.ActionsPolicies, live.ActionsPolicies)...)
 	errs = append(errs, missingData(repo, "variable", desired.Data.Variables, live.Variables)...)
 	errs = append(errs, missingData(repo, KindSecret, desired.Data.Secrets, live.Secrets)...)
 	errs = append(errs, missingData(repo, KindDependabotSecret, desired.Data.DependabotSecrets, live.DependabotSecrets)...)
@@ -164,24 +166,49 @@ func (p *RepoPlan) planRulesets(desired, live *config.Settings) {
 			p.add(Change{Op: OpCreate, Kind: "ruleset", Name: name})
 			continue
 		}
-		dg, lg := asMap(desired.Rulesets[name]), asMap(l)
-		for _, key := range rulesetKeys {
-			dv, declared := dg[key]
-			if !declared {
-				continue
-			}
-			equal, old := subset(dv, lg[key]), narrow(dv, lg[key])
-			if key == "rules" {
-				equal, old = rulesEqual(dv, lg[key]), narrowRules(dv, lg[key])
-			}
-			if !equal {
-				p.add(Change{Op: OpUpdate, Kind: "ruleset", Name: name, Key: key, Old: old, New: dv})
-			}
-		}
+		p.compareKeys("ruleset", name, rulesetKeys, asMap(desired.Rulesets[name]), asMap(l))
 	}
 	for _, name := range sortedKeys(live.Rulesets) {
 		if _, ok := desired.Rulesets[name]; !ok && !slices.Contains(desired.Data.Rulesets, name) {
 			p.undeclared("ruleset", "rulesets", name, desired.Prune.Rulesets)
+		}
+	}
+}
+
+// actionsPolicyKeys is the order in which Actions policy fields are compared and printed.
+var actionsPolicyKeys = []string{"enforcement", "conditions", "rules"}
+
+// planActionsPolicies compares Actions policies by name the same way as rulesets.
+func (p *RepoPlan) planActionsPolicies(desired, live *config.Settings) {
+	for _, name := range sortedKeys(desired.ActionsPolicies) {
+		l, ok := live.ActionsPolicies[name]
+		if !ok {
+			p.add(Change{Op: OpCreate, Kind: KindActionsPolicy, Name: name})
+			continue
+		}
+		p.compareKeys(KindActionsPolicy, name, actionsPolicyKeys, asMap(desired.ActionsPolicies[name]), asMap(l))
+	}
+	for _, name := range sortedKeys(live.ActionsPolicies) {
+		if _, ok := desired.ActionsPolicies[name]; !ok && !slices.Contains(desired.Data.ActionsPolicies, name) {
+			p.undeclared(KindActionsPolicy, "actions_policies", name, desired.Prune.ActionsPolicies)
+		}
+	}
+}
+
+// compareKeys adds an update for each key declared in desired whose value live does not match.
+// rules は type で突き合わせ、ほかのキーは subset で比べる。
+func (p *RepoPlan) compareKeys(kind, name string, keys []string, desired, live map[string]any) {
+	for _, key := range keys {
+		dv, declared := desired[key]
+		if !declared {
+			continue
+		}
+		equal, old := subset(dv, live[key]), narrow(dv, live[key])
+		if key == "rules" {
+			equal, old = rulesEqual(dv, live[key]), narrowRules(dv, live[key])
+		}
+		if !equal {
+			p.add(Change{Op: OpUpdate, Kind: kind, Name: name, Key: key, Old: old, New: dv})
 		}
 	}
 }

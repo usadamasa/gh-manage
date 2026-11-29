@@ -330,6 +330,7 @@ func TestEncode(t *testing.T) {
 	}
 	want := `prune:
   rulesets: false
+  actions_policies: false
   variables: false
   secrets: true
   dependabot_secrets: false

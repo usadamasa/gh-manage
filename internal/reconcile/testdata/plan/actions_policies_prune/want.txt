@@ -1,0 +1,2 @@
+actions_policies_prune:
+  - delete actions_policy old

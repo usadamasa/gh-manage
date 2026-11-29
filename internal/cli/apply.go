@@ -182,6 +182,10 @@ func (x executor) execute(ctx context.Context, repo string, a reconcile.Action) 
 		return c.UpsertRuleset(ctx, owner, repo, a.Name, a.Ruleset)
 	case reconcile.ActDeleteRuleset:
 		return c.DeleteRuleset(ctx, owner, repo, a.Name)
+	case reconcile.ActUpsertActionsPolicy:
+		return c.UpsertActionsPolicy(ctx, owner, repo, a.Name, a.ActionsPolicy)
+	case reconcile.ActDeleteActionsPolicy:
+		return c.DeleteActionsPolicy(ctx, owner, repo, a.Name)
 	case reconcile.ActCreateVariable:
 		return c.CreateVariable(ctx, owner, repo, a.Name, a.Value)
 	case reconcile.ActUpdateVariable:

@@ -31,6 +31,7 @@ func writeRenderSettings(t *testing.T) string {
 
 const prunedDefaults = `prune:
   rulesets: false
+  actions_policies: false
   variables: false
   secrets: false
   dependabot_secrets: false

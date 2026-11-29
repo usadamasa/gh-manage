@@ -95,9 +95,11 @@ func TestCheckData(t *testing.T) {
 		Secrets:           []string{"S"},
 		DependabotSecrets: []string{"D"},
 		Labels:            []string{"L"},
+		ActionsPolicies:   []string{"P"},
 	}
 	all := &config.Settings{
 		Rulesets:          map[string]config.Ruleset{"legacy": {}},
+		ActionsPolicies:   map[string]config.ActionsPolicy{"P": {}},
 		Variables:         config.Variables{"V": {Value: "x"}},
 		Secrets:           config.Secrets{"S": {}},
 		DependabotSecrets: config.Secrets{"D": {}},
@@ -113,6 +115,7 @@ func TestCheckData(t *testing.T) {
 			name: "無いものを全部挙げる",
 			live: &config.Settings{Variables: all.Variables},
 			wantErr: "r: data ruleset legacy が live に無い\n" +
+				"r: data actions_policy P が live に無い\n" +
 				"r: data secret S が live に無い\n" +
 				"r: data dependabot_secret D が live に無い\n" +
 				"r: data label L が live に無い",
@@ -120,6 +123,7 @@ func TestCheckData(t *testing.T) {
 		{
 			name: "リポジトリが無ければ全部無い",
 			wantErr: "r: data ruleset legacy が live に無い\n" +
+				"r: data actions_policy P が live に無い\n" +
 				"r: data variable V が live に無い\n" +
 				"r: data secret S が live に無い\n" +
 				"r: data dependabot_secret D が live に無い\n" +

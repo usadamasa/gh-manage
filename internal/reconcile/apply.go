@@ -14,18 +14,20 @@ type ActionOp string
 
 // Operations of an Action. 呼び出し側 (cli) が github.Client のメソッドに対応付けて実行する。
 const (
-	ActCreateRepository ActionOp = "create_repository"
-	ActUpdateRepository ActionOp = "update_repository"
-	ActSetTopics        ActionOp = "set_topics"
-	ActUpsertRuleset    ActionOp = "upsert_ruleset"
-	ActDeleteRuleset    ActionOp = "delete_ruleset"
-	ActCreateVariable   ActionOp = "create_variable"
-	ActUpdateVariable   ActionOp = "update_variable"
-	ActDeleteVariable   ActionOp = "delete_variable"
-	ActPutSecret        ActionOp = "put_secret"
-	ActDeleteSecret     ActionOp = "delete_secret"
-	ActUpsertLabel      ActionOp = "upsert_label"
-	ActDeleteLabel      ActionOp = "delete_label"
+	ActCreateRepository    ActionOp = "create_repository"
+	ActUpdateRepository    ActionOp = "update_repository"
+	ActSetTopics           ActionOp = "set_topics"
+	ActUpsertRuleset       ActionOp = "upsert_ruleset"
+	ActDeleteRuleset       ActionOp = "delete_ruleset"
+	ActUpsertActionsPolicy ActionOp = "upsert_actions_policy"
+	ActDeleteActionsPolicy ActionOp = "delete_actions_policy"
+	ActCreateVariable      ActionOp = "create_variable"
+	ActUpdateVariable      ActionOp = "update_variable"
+	ActDeleteVariable      ActionOp = "delete_variable"
+	ActPutSecret           ActionOp = "put_secret"
+	ActDeleteSecret        ActionOp = "delete_secret"
+	ActUpsertLabel         ActionOp = "upsert_label"
+	ActDeleteLabel         ActionOp = "delete_label"
 )
 
 // Kinds as they appear in Change.Kind (and Action.Kind for secrets).
@@ -33,21 +35,23 @@ const (
 	KindSecret           = "secret"
 	KindDependabotSecret = "dependabot_secret" // #nosec G101 -- 種類の名前で、資格情報ではない
 	KindLabel            = "label"
+	KindActionsPolicy    = "actions_policy"
 )
 
 // Action is one write to GitHub. 使うフィールドは Op で決まる。
 // secret の値は持たない。cli が Secret.FromEnv の環境変数から読む。
 type Action struct {
-	Op         ActionOp
-	Repository config.Repository // ActCreateRepository
-	Fields     map[string]any    // ActUpdateRepository
-	Topics     []string          // ActSetTopics
-	Name       string            // ruleset, variable, secret and label actions
-	Ruleset    config.Ruleset    // ActUpsertRuleset
-	Label      config.Label      // ActUpsertLabel
-	Value      string            // ActCreateVariable / ActUpdateVariable
-	Kind       string            // ActPutSecret / ActDeleteSecret: KindSecret or KindDependabotSecret
-	Secret     config.Secret     // ActPutSecret
+	Op            ActionOp
+	Repository    config.Repository    // ActCreateRepository
+	Fields        map[string]any       // ActUpdateRepository
+	Topics        []string             // ActSetTopics
+	Name          string               // ruleset, variable, secret and label actions
+	Ruleset       config.Ruleset       // ActUpsertRuleset
+	ActionsPolicy config.ActionsPolicy // ActUpsertActionsPolicy
+	Label         config.Label         // ActUpsertLabel
+	Value         string               // ActCreateVariable / ActUpdateVariable
+	Kind          string               // ActPutSecret / ActDeleteSecret: KindSecret or KindDependabotSecret
+	Secret        config.Secret        // ActPutSecret
 }
 
 // CheckPublish rejects plans that turn a private repository public.
@@ -99,6 +103,7 @@ func Actions(p RepoPlan, desired *config.Settings) ([]Action, error) {
 		acts = append(acts, Action{Op: ActSetTopics, Topics: topics})
 	}
 	acts = append(acts, rulesetActions(desired, upserts, deletes)...)
+	acts = append(acts, actionsPolicyActions(p.Changes, desired.ActionsPolicies)...)
 	acts = append(acts, variableActions(p.Changes, desired.Variables)...)
 	acts = append(acts, secretActions(KindSecret, p.Changes, desired.Secrets)...)
 	acts = append(acts, secretActions(KindDependabotSecret, p.Changes, desired.DependabotSecrets)...)
@@ -122,6 +127,23 @@ func labelActions(changes []Change, desired map[string]config.Label) []Action {
 	return acts
 }
 
+// actionsPolicyActions writes each changed Actions policy once with its whole declaration, and deletes the pruned ones.
+func actionsPolicyActions(changes []Change, desired map[string]config.ActionsPolicy) []Action {
+	var acts []Action
+	var seen []string
+	for _, c := range changes {
+		switch {
+		case c.Kind != KindActionsPolicy:
+		case c.Op == OpDelete:
+			acts = append(acts, Action{Op: ActDeleteActionsPolicy, Name: c.Name})
+		case !slices.Contains(seen, c.Name):
+			seen = append(seen, c.Name)
+			acts = append(acts, Action{Op: ActUpsertActionsPolicy, Name: c.Name, ActionsPolicy: desired[c.Name]})
+		}
+	}
+	return acts
+}
+
 // createActions makes the repository and then writes every declared setting.
 func createActions(desired *config.Settings) ([]Action, error) {
 	acts := []Action{{Op: ActCreateRepository, Repository: desired.Repository}}
@@ -136,6 +158,9 @@ func createActions(desired *config.Settings) ([]Action, error) {
 		acts = append(acts, Action{Op: ActSetTopics, Topics: topics})
 	}
 	acts = append(acts, rulesetActions(desired, sortedKeys(desired.Rulesets), nil)...)
+	for _, name := range sortedKeys(desired.ActionsPolicies) {
+		acts = append(acts, Action{Op: ActUpsertActionsPolicy, Name: name, ActionsPolicy: desired.ActionsPolicies[name]})
+	}
 	for _, name := range sortedKeys(desired.Variables) {
 		acts = append(acts, Action{Op: ActCreateVariable, Name: name, Value: desired.Variables[name].Value})
 	}

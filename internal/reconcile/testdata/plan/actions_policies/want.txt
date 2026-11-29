@@ -1,0 +1,4 @@
+actions_policies:
+  + create actions_policy allow-pull-request-target
+  ~ update actions_policy push-only.enforcement: "disabled" -> "active"
+  ! actions_policy legacy は宣言されていない (prune.actions_policies: false なので残す)
