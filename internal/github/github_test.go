@@ -145,13 +145,18 @@ func TestFetchSettings(t *testing.T) {
 				"conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
 				"rules":[{"type":"deletion"},{"type":"pull_request","parameters":{"required_approving_review_count":0}}]}`,
 		},
+		// 一覧は conditions と rules を返さない (2026-11 の実 API)。中身は個別の GET で読む
 		"GET repos/o/r/actions/policies?per_page=100": {
 			body: `{"total_count":2,"policies":[
 				{"id":3,"name":"allow-prt","target":"actions","source_type":"Repository","source":"o/r","enforcement":"active",
-					"conditions":{"workflow_path":{"include":[".github/workflows/a.yml"],"exclude":[]}},
-					"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],
 					"node_id":"x","created_at":"2026-11-29T00:00:00Z","updated_at":"2026-11-29T00:00:00Z"},
 				{"id":4,"name":"org","target":"actions","source_type":"Enterprise","source":"e","enforcement":"active"}]}`,
+		},
+		"GET repos/o/r/actions/policies/3": {
+			body: `{"id":3,"name":"allow-prt","target":"actions","source_type":"Repository","source":"o/r","enforcement":"active",
+				"conditions":{"workflow_path":{"exclude":[],"include":[".github/workflows/a.yml"]}},
+				"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],
+				"node_id":"x","created_at":"2026-11-29T00:00:00Z","updated_at":"2026-11-29T00:00:00Z"}`,
 		},
 		"GET repos/o/r/actions/variables?per_page=30": {
 			body: `{"total_count":1,"variables":[{"name":"GO_VERSION","value":"1.25"}]}`,

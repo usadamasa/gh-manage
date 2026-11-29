@@ -100,12 +100,12 @@ func (c *Client) readRulesets(ctx context.Context, prefix string, s *config.Sett
 	return nil
 }
 
-// actionsPolicyEntry is an entry of GET /repos/{owner}/{repo}/actions/policies. 一覧が中身まで返すので個別に GET しない。
+// actionsPolicyEntry is an entry of GET /repos/{owner}/{repo}/actions/policies.
+// 一覧は conditions と rules を返さないので、中身は readActionsPolicies が個別の GET で読む。
 type actionsPolicyEntry struct {
 	ID         int64  `json:"id"`
 	Name       string `json:"name"`
 	SourceType string `json:"source_type"`
-	config.ActionsPolicy
 }
 
 // listActionsPolicies lists the policies defined on the repository itself (上位から継承したものは除く)。
@@ -134,10 +134,14 @@ func (c *Client) readActionsPolicies(ctx context.Context, prefix string, s *conf
 		return err
 	}
 	for _, p := range list {
+		var detail config.ActionsPolicy
+		if err := c.getJSON(ctx, fmt.Sprintf("%s/actions/policies/%d", prefix, p.ID), &detail); err != nil {
+			return err
+		}
 		if s.ActionsPolicies == nil {
 			s.ActionsPolicies = map[string]config.ActionsPolicy{}
 		}
-		s.ActionsPolicies[p.Name] = p.ActionsPolicy
+		s.ActionsPolicies[p.Name] = detail
 	}
 	return nil
 }
