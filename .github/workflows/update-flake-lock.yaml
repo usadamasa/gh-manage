@@ -1,0 +1,25 @@
+name: Update flake.lock
+
+# flake.lock の定期更新は Dependabot の nix が担う。これは actions/update-flake-lock を手で動かして確かめるためのもの
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - worktree-update-flake-lock-action
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    name: Update flake.lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # github.token で作った PR では CI が走らないので、GH_AUTOMATION_TOKEN を渡す
+      - uses: $/actions/update-flake-lock
+        with:
+          token: ${{ secrets.GH_AUTOMATION_TOKEN }}
+          pr-assignees: usadamasa

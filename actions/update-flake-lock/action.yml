@@ -1,0 +1,89 @@
+name: 'Update flake.lock'
+description: 'Update flake.lock with nix flake update and open or update a pull request'
+
+# 他のリポジトリからも呼ばれる共有の action。呼び方と入力は同じディレクトリの README.md
+inputs:
+  token:
+    description: 'push と PR の作成に使うトークン。github.token で作った PR では CI が走らない'
+    required: false
+    default: ${{ github.token }}
+  commit-msg:
+    description: 'flake.lock を更新する commit の題'
+    required: false
+    default: 'chore(nix): flake.lock を更新する'
+  pr-title:
+    description: 'PR の題'
+    required: false
+    default: 'chore(nix): flake.lock を更新する'
+  pr-body:
+    description: 'PR の本文。{{ env.GIT_COMMIT_MESSAGE }} を commit の本文 (更新した input の一覧) に置き換える'
+    required: false
+    default: |
+      [update-flake-lock](https://github.com/usadamasa/gh-manage/tree/main/actions/update-flake-lock) の action が作った PR。
+
+      ```
+      {{ env.GIT_COMMIT_MESSAGE }}
+      ```
+  pr-assignees:
+    description: 'PR の assignee (カンマか改行で区切る)'
+    required: false
+    default: ''
+  branch:
+    description: 'PR のブランチ'
+    required: false
+    default: 'update_flake_lock_action'
+
+outputs:
+  pull-request-number:
+    description: '作成・更新した PR の番号'
+    value: ${{ steps.create-pr.outputs.pull-request-number }}
+  pull-request-url:
+    description: '作成・更新した PR の URL'
+    value: ${{ steps.create-pr.outputs.pull-request-url }}
+  pull-request-operation:
+    description: 'created / updated / closed のどれか。差分が無ければ空'
+    value: ${{ steps.create-pr.outputs.pull-request-operation }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Nix
+      uses: DeterminateSystems/nix-installer-action@v23
+
+    # commit は nix が作る。本文は nix が書く更新した input の一覧になる
+    - name: Update flake.lock
+      shell: bash
+      env:
+        COMMIT_MSG: ${{ inputs.commit-msg }}
+        GIT_AUTHOR_NAME: github-actions[bot]
+        GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
+        GIT_COMMITTER_NAME: github-actions[bot]
+        GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
+      run: nix flake update --commit-lock-file --option commit-lockfile-summary "$COMMIT_MSG"
+
+    # 本文は workspace の外に書く。create-pull-request は workspace の変更をすべて commit する
+    - name: Render PR body
+      id: body
+      shell: bash
+      env:
+        PR_BODY: ${{ inputs.pr-body }}
+      run: |
+        placeholder='{{ env.GIT_COMMIT_MESSAGE }}'
+        message="$(git log --format=%b -n 1)"
+        path="$RUNNER_TEMP/update-flake-lock-pr-body.md"
+        printf '%s\n' "${PR_BODY//"$placeholder"/"$message"}" > "$path"
+        echo "path=$path" >> "$GITHUB_OUTPUT"
+
+    # delete-branch: 差分が無くなったブランチ (マージ済みを含む) を消す
+    - name: Create or update PR
+      id: create-pr
+      uses: peter-evans/create-pull-request@v8.1.1
+      with:
+        token: ${{ inputs.token }}
+        branch: ${{ inputs.branch }}
+        delete-branch: true
+        committer: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
+        author: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
+        title: ${{ inputs.pr-title }}
+        body-path: ${{ steps.body.outputs.path }}
+        assignees: ${{ inputs.pr-assignees }}
