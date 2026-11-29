@@ -13,6 +13,10 @@ labels:
   github_actions:
     color: "000000"
     description: "Pull requests that update GitHub Actions code"
+  # PR に付けると claude-code-action のレビューが動き、レビューを書いた後に workflow が外す
+  claude-review:
+    color: "0e8a16"
+    description: "Claude にコードレビューさせる (付けると workflow が動き、終わると外れる)"
   # 機能の領域
   "area: dev-workflow":
     color: "1d76db"
