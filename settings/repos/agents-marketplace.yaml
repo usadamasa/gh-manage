@@ -9,3 +9,31 @@ labels:
   github_actions:
     color: "000000"
     description: "Pull requests that update GitHub Actions code"
+  # 機能の領域
+  "area: dev-workflow":
+    color: "1d76db"
+    description: "plugins/dev-workflow"
+  "area: shellscript":
+    color: "1d76db"
+    description: "plugins/shellscript"
+  "area: toolchain":
+    color: "1d76db"
+    description: "plugins/toolchain"
+  "area: github-ops":
+    color: "1d76db"
+    description: "plugins/github-ops"
+  "area: harness":
+    color: "1d76db"
+    description: "plugins/harness (guard、sandbox、writing-skills)"
+  "area: visuals":
+    color: "1d76db"
+    description: "plugins/visuals (cleanshot-capture ほか)"
+  "area: leadership":
+    color: "1d76db"
+    description: "plugins/leadership"
+  "area: marketplace":
+    color: "1d76db"
+    description: "marketplace.json、README の plugin 一覧、外部リポジトリの plugin の宣言"
+  "area: dev":
+    color: "1d76db"
+    description: "CI、validate スクリプト、リポジトリの skill"
