@@ -41,7 +41,7 @@ outputs:
     description: '作成・更新した PR の URL'
     value: ${{ steps.create-pr.outputs.pull-request-url }}
   pull-request-operation:
-    description: 'created / updated / closed のどれか。差分が無ければ空'
+    description: 'created / updated / closed / none のどれか'
     value: ${{ steps.create-pr.outputs.pull-request-operation }}
 
 runs:

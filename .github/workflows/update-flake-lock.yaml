@@ -1,11 +1,9 @@
 name: Update flake.lock
 
-# flake.lock の定期更新は Dependabot の nix が担う。これは actions/update-flake-lock を手で動かして確かめるためのもの
+# flake.lock の定期更新は Dependabot の nix が担う。これは actions/update-flake-lock を手で動かして確かめるためのもの。
+# `gh workflow run update-flake-lock.yaml --ref <branch>` で作業ブランチの composite も動かせる (PR の base はそのブランチ)
 "on":
   workflow_dispatch:
-  push:
-    branches:
-      - worktree-update-flake-lock-action
 
 permissions:
   contents: read

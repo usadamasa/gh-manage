@@ -44,4 +44,4 @@ jobs:
 `pr-body` の `{{ env.GIT_COMMIT_MESSAGE }}` は commit の本文に置き換わる。置き換えるのはこの綴りだけで、
 テンプレートエンジンは通さない。
 
-出力は `pull-request-number`、`pull-request-url`、`pull-request-operation` (`created` / `updated` / `closed`)。
+出力は `pull-request-number`、`pull-request-url`、`pull-request-operation` (`created` / `updated` / `closed` / `none`)。
