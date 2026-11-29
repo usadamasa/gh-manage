@@ -1,6 +1,6 @@
 ---
 name: running-gh-manage
-description: Use when running gh-manage snapshot or apply, reading what a plan's diff means, or deciding why a key shows up (or does not) in plan output. Also when a secret, variable, ruleset, or label looks deleted or unchanged in plan and the reason is unclear.
+description: Use when running gh-manage snapshot or apply, reading what a plan's diff means, or deciding why a key shows up (or does not) in plan output. Also when a secret, variable, ruleset, Actions policy, or label looks deleted or unchanged in plan and the reason is unclear.
 ---
 
 # gh-manage を動かす
@@ -31,6 +31,8 @@ live を `settings/repos/<name>.yaml` に書き出す (管理下に入れると�
 
 - repository は変わったキーだけを `PATCH` する。宣言していないキーは送らない
 - ruleset は名前で探して、あれば `PUT`、無ければ `POST` で宣言全体を書く。削除は `prune.rulesets` のときだけ
+- Actions policy (`actions_policies`) も ruleset と同じく名前で upsert する。削除は `prune.actions_policies` のときだけ。
+  API の `PUT` は `conditions.workflow_path` を省くと live の絞り込みを残す。宣言から `conditions` を消しても絞り込みは外れない
 - 宣言があって GitHub に無いリポジトリは `POST /user/repos` (`auto_init: true`) で作り、続けて宣言した設定をすべて入れる
 - variable は無ければ `POST`、値が違えば `PATCH` する。削除は `prune.variables` のときだけ
 - `from_env` の variable は plan の時点で環境変数から値を読む (値を比べるため)。無い (空も含む) と apply は何も書き込まずに止まる。
@@ -51,15 +53,16 @@ live を `settings/repos/<name>.yaml` に書き出す (管理下に入れると�
 - 宣言したキーが live と一致していれば同じとみなす。live 側にだけあるキー (server が埋める既定値など) は無視する
 - base の `managed_topic` があれば、topics の desired はその topic を含む。`topics` を宣言していないリポジトリでは
   live の topics に足した形が desired になるので、plan には marker の `+` 行だけが出る
-- ruleset の `rules` は `type` で対応付けて `parameters` を同じ規則で比べる。
+- ruleset と Actions policy の `rules` は `type` で対応付けて `parameters` を同じ規則で比べる。
   list 全体を宣言するので、live にだけある type は差分になる
+- Actions policy は repository に直接置いたものだけを比べる。organization・enterprise から継承した policy は live に入らない
 - list / map の update は YAML の diff で出す。old 側 (`--format json` の `old` も) は判定に使ったキーだけに絞るので、
   live にだけあるキーは `-` 行に出ない
 - 出力はリポジトリごとに `+ create` / `~ update (key: old -> new)` / `- delete` / `= no change`。
   宣言されていないものは `!` の notice
 - 宣言があって GitHub に無いリポジトリは create、archived のリポジトリは skip する
 - secret は API が値を返さないので有無だけ比較する。apply では宣言した secret を毎回暗号化して書き直す
-- 宣言していない ruleset / variable / secret / label は、`prune` で true にした種別だけ削除し、それ以外は notice として表示する
+- 宣言していない ruleset / Actions policy / variable / secret / label は、`prune` で true にした種別だけ削除し、それ以外は notice として表示する
 - label は `labels` キーを書いたリポジトリだけ比べる。書いていなければ live の label (既定ラベルを含む) は notice にも出ない。
   color は大文字小文字を区別せず、description は省くと空とみなすので、live に説明があれば消す差分になる
 - `data` に並べた名前は管理しないが存在を前提にするもの (Terraform の data source)。create / delete / notice のどれにも出ず、

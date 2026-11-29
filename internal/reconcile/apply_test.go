@@ -41,6 +41,15 @@ func (f *fakeGitHub) run(t *testing.T, acts []Action) {
 		case ActDeleteRuleset:
 			f.calls = append(f.calls, "delete ruleset "+a.Name)
 			delete(f.live.Rulesets, a.Name)
+		case ActUpsertActionsPolicy:
+			f.calls = append(f.calls, "upsert actions_policy "+a.Name)
+			if f.live.ActionsPolicies == nil {
+				f.live.ActionsPolicies = map[string]config.ActionsPolicy{}
+			}
+			f.live.ActionsPolicies[a.Name] = a.ActionsPolicy
+		case ActDeleteActionsPolicy:
+			f.calls = append(f.calls, "delete actions_policy "+a.Name)
+			delete(f.live.ActionsPolicies, a.Name)
 		case ActUpsertLabel, ActDeleteLabel:
 			f.runLabel(a)
 		default:
@@ -108,6 +117,7 @@ func TestApply_Converges(t *testing.T) {
 	cases := []string{
 		"repository", "rulesets", "prune", "topics", "create_repo", "no_change", "values",
 		"managed_topic", "managed_topic_declared", "create_managed", "labels", "labels_prune", "labels_undeclared",
+		"actions_policies", "actions_policies_prune",
 	}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -123,9 +133,15 @@ func TestApply_Converges(t *testing.T) {
 }
 
 func TestActions_Calls(t *testing.T) {
+	policy := config.ActionsPolicy{
+		Enforcement: "active",
+		Conditions:  &config.ActionsPolicyConditions{WorkflowPath: &config.WorkflowPath{Include: []string{".github/workflows/a.yml"}, Exclude: []string{}}},
+		Rules:       []config.Rule{{Type: "restrict_action_events", Parameters: map[string]any{"allowed_events": []any{"pull_request_target"}}}},
+	}
 	desired := &config.Settings{
-		Repository: config.Repository{HasWiki: new(false), Visibility: new("public")},
-		Rulesets:   map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
+		Repository:      config.Repository{HasWiki: new(false), Visibility: new("public")},
+		Rulesets:        map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
+		ActionsPolicies: map[string]config.ActionsPolicy{"prt": policy},
 	}
 	tests := []struct {
 		name string
@@ -133,23 +149,25 @@ func TestActions_Calls(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "変わったキーだけ PATCH し、ruleset は名前ごとに 1 回",
+			name: "変わったキーだけ PATCH し、ruleset と actions_policy は名前ごとに 1 回",
 			live: &config.Settings{
-				Repository: config.Repository{HasWiki: new(true), Visibility: new("public"), HasIssues: new(true)},
-				Rulesets:   map[string]config.Ruleset{"main": {Target: "tag", Enforcement: "disabled"}},
+				Repository:      config.Repository{HasWiki: new(true), Visibility: new("public"), HasIssues: new(true)},
+				Rulesets:        map[string]config.Ruleset{"main": {Target: "tag", Enforcement: "disabled"}},
+				ActionsPolicies: map[string]config.ActionsPolicy{"prt": {Enforcement: "disabled"}},
 			},
-			want: []string{`patch {"has_wiki":false}`, "upsert ruleset main"},
+			want: []string{`patch {"has_wiki":false}`, "upsert ruleset main", "upsert actions_policy prt"},
 		},
 		{
 			name: "無いリポジトリは作ってから宣言した設定を全部入れる",
 			live: nil,
-			want: []string{"create", `patch {"has_wiki":false,"visibility":"public"}`, "upsert ruleset main"},
+			want: []string{"create", `patch {"has_wiki":false,"visibility":"public"}`, "upsert ruleset main", "upsert actions_policy prt"},
 		},
 		{
 			name: "差分が無ければ何も呼ばない",
 			live: &config.Settings{
-				Repository: config.Repository{HasWiki: new(false), Visibility: new("public")},
-				Rulesets:   map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
+				Repository:      config.Repository{HasWiki: new(false), Visibility: new("public")},
+				Rulesets:        map[string]config.Ruleset{"main": {Target: "branch", Enforcement: "active"}},
+				ActionsPolicies: map[string]config.ActionsPolicy{"prt": policy},
 			},
 			want: nil,
 		},

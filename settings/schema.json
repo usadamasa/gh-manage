@@ -21,6 +21,12 @@
       "type": ["object", "null"],
       "additionalProperties": { "$ref": "#/definitions/ruleset" }
     },
+    "actions_policies": {
+      "description": "Actions policy (workflow execution protections) の名前から policy への map。",
+      "type": ["object", "null"],
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/definitions/actions_policy" }
+    },
     "variables": {
       "description": "Actions variable。値は平文か from_env。",
       "type": ["object", "null"],
@@ -72,6 +78,7 @@
       "additionalProperties": false,
       "properties": {
         "rulesets": { "type": ["boolean", "null"] },
+        "actions_policies": { "type": ["boolean", "null"] },
         "variables": { "type": ["boolean", "null"] },
         "secrets": { "type": ["boolean", "null"] },
         "dependabot_secrets": { "type": ["boolean", "null"] },
@@ -84,6 +91,7 @@
       "additionalProperties": false,
       "properties": {
         "rulesets": { "$ref": "#/definitions/data_names" },
+        "actions_policies": { "$ref": "#/definitions/data_names" },
         "variables": { "$ref": "#/definitions/data_actions_names" },
         "secrets": { "$ref": "#/definitions/data_actions_names" },
         "dependabot_secrets": { "$ref": "#/definitions/data_actions_names" },
@@ -181,6 +189,36 @@
           "description": "rulesets API の parameters をそのまま渡す。",
           "type": ["object", "null"]
         }
+      }
+    },
+    "actions_policy": {
+      "description": "repository の Actions policy。enforcement は base と overlay を merge した結果に必須。restrict_action_events の allowed_events は allowlist で、書かないイベントは止まる。",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "enforcement": { "type": "string", "enum": ["active", "evaluate", "disabled"] },
+        "conditions": { "$ref": "#/definitions/actions_policy_conditions" },
+        "rules": {
+          "description": "list は merge せず overlay の値で丸ごと置き換わる。",
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/rule" }
+        }
+      }
+    },
+    "actions_policy_conditions": {
+      "description": "省くと全 workflow が対象になる。",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "workflow_path": { "$ref": "#/definitions/workflow_path" }
+      }
+    },
+    "workflow_path": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "include": { "type": ["array", "null"], "items": { "type": "string" } },
+        "exclude": { "type": ["array", "null"], "items": { "type": "string" } }
       }
     },
     "label": {

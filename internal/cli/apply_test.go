@@ -151,6 +151,15 @@ func TestApplyCmd(t *testing.T) {
 			wantErr: "GO_VERSION",
 		},
 		{
+			name: "actions_policy は無ければ名前を付けて POST する",
+			files: map[string]string{
+				"base.yaml":    "{}\n",
+				"repos/a.yaml": "actions_policies:\n  prt:\n    enforcement: active\n    rules:\n      - type: restrict_action_events\n        parameters:\n          allowed_events: [pull_request_target]\n",
+			},
+			args:      []string{"--yes"},
+			wantCalls: []string{`POST repos/o/a/actions/policies {"enforcement":"active","rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],"name":"prt"}`},
+		},
+		{
 			name: "prune.secrets なら宣言していない secret を消す",
 			files: map[string]string{
 				"base.yaml":    "prune:\n  secrets: true\n",

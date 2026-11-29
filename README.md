@@ -9,6 +9,7 @@ Terraform のような state ファイルは持たず、毎回 GitHub API から
 | --- | --- |
 | 一般設定 | delete_branch_on_merge、wiki / projects / issues の有効・無効、merge 方式、visibility、description、topics |
 | ruleset | default branch の保護 (削除・force push の禁止、PR 必須、required status checks) |
+| Actions policy | workflow を動かせるイベントと actor の制限 (workflow execution protections) |
 | variables / secrets | Actions の variable と secret、Dependabot の secret を指定したリポジトリへ配布 |
 | labels | issue / PR の label (color と description)。`labels` を書いたリポジトリだけを比べる |
 | リポジトリ作成 | 宣言があって GitHub に無いリポジトリを作る |
@@ -46,6 +47,7 @@ overlay は base に deep merge する。
 # settings/base.yaml
 prune:                      # 宣言していないリソースを消すか。既定 false (残す)
   rulesets: false
+  actions_policies: false
   variables: false
   secrets: false
   dependabot_secrets: false
@@ -67,6 +69,17 @@ rulesets:                   # キーが ruleset の名前。名前で upsert す
     rules:                  # REST API の rules[] をそのまま書く
       - type: deletion
       - type: non_fast_forward
+actions_policies:           # キーが policy の名前。名前で upsert する
+  allow-pull-request-target:
+    enforcement: active
+    conditions:             # 省くと全 workflow が対象
+      workflow_path:
+        include: [.github/workflows/review.yml]
+        exclude: []
+    rules:                  # REST API の rules[] をそのまま書く。allowed_events は allowlist
+      - type: restrict_action_events
+        parameters:
+          allowed_events: [pull_request_target]
 topics: [go, cli]           # PUT /repos/{owner}/{repo}/topics で丸ごと置き換える
 variables:                  # Actions の variable。値は平文か from_env (plan / apply のときに環境変数から読む) で書く
   GO_VERSION: "1.24"
@@ -91,7 +104,7 @@ labels:                     # キーが label の名前。名前で upsert す�
 repository:
   visibility: private
 data:                       # 管理しないが存在を前提にするもの (Terraform の data source)
-  secrets: [DEPLOY_TOKEN]   # 作らず消さず、live に無ければ plan がエラー。種類は prune と同じ 5 つ
+  secrets: [DEPLOY_TOKEN]   # 作らず消さず、live に無ければ plan がエラー。種類は prune と同じ 6 つ
 ```
 
 ## インストール

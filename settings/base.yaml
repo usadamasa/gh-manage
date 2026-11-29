@@ -4,6 +4,7 @@
 # 値は多数派に揃えてあり、外れるリポジトリは overlay に理由を書く。
 prune:
   rulesets: false
+  actions_policies: false
   variables: false
   secrets: false
   dependabot_secrets: false

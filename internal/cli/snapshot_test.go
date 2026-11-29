@@ -42,6 +42,7 @@ func (f fakeAPI) addRepo(name, repoJSON string) {
 	p := "repos/o/" + name
 	f[p] = repoJSON
 	f[p+"/rulesets?per_page=100"] = `[]`
+	f[p+"/actions/policies?per_page=100"] = `{"total_count":0,"policies":[]}`
 	f[p+"/actions/variables?per_page=30"] = `{"variables":[]}`
 	f[p+"/actions/secrets?per_page=100"] = `{"secrets":[{"name":"TOKEN"}]}`
 	f[p+"/dependabot/secrets?per_page=100"] = `{"secrets":[]}`

@@ -151,6 +151,15 @@ func TestSchema_AgreesWithGo(t *testing.T) {
 		// 別のセクションとの衝突は merge 後にしか決まらない
 		{name: "data と secrets の両方に同じ名前", base: "secrets:\n  S:\n    from_env: S\ndata:\n  secrets: [S]\n", wantGoErr: true},
 		{name: "data と rulesets の両方に同じ名前", base: "rulesets:\n  r:\n    target: branch\n    enforcement: active\ndata:\n  rulesets: [r]\n", wantGoErr: true},
+		{name: "actions_policies", base: "prune:\n  actions_policies: false\nactions_policies:\n  p:\n    enforcement: active\n    conditions:\n      workflow_path:\n        include: [.github/workflows/a.yml]\n        exclude: []\n    rules:\n      - type: restrict_action_events\n        parameters:\n          allowed_events: [pull_request_target]\n"},
+		{name: "actions_policy の conditions は省ける", base: "actions_policies:\n  p:\n    enforcement: disabled\n"},
+		{name: "actions_policy の enforcement の enum", base: "actions_policies:\n  p:\n    enforcement: on\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の enforcement 無しは merge 後に決まる", base: "actions_policies:\n  p:\n    rules: []\n", wantGoErr: true},
+		{name: "actions_policy の conditions の未知のキー", base: "actions_policies:\n  p:\n    enforcement: active\n    conditions:\n      ref_name: {}\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の rule の type 無し", base: "actions_policies:\n  p:\n    enforcement: active\n    rules:\n      - parameters: {}\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の名前が空", base: "actions_policies:\n  \"\":\n    enforcement: active\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "data の actions_policies", base: "data:\n  actions_policies: [legacy]\n"},
+		{name: "data と actions_policies の両方に同じ名前", base: "actions_policies:\n  p:\n    enforcement: active\ndata:\n  actions_policies: [p]\n", wantGoErr: true},
 	}
 	sch := compileSchema(t)
 	for _, tt := range tests {
@@ -203,6 +212,9 @@ func TestSchema_PropertiesMatchStructs(t *testing.T) {
 		{reflect.TypeFor[Conditions](), "/definitions/conditions"},
 		{reflect.TypeFor[RefName](), "/definitions/ref_name"},
 		{reflect.TypeFor[Rule](), "/definitions/rule"},
+		{reflect.TypeFor[ActionsPolicy](), "/definitions/actions_policy"},
+		{reflect.TypeFor[ActionsPolicyConditions](), "/definitions/actions_policy_conditions"},
+		{reflect.TypeFor[WorkflowPath](), "/definitions/workflow_path"},
 		{reflect.TypeFor[Secret](), "/definitions/secret"},
 	}
 	doc := readSchemaDoc(t)
@@ -238,6 +250,7 @@ func TestSchema_EnumsMatchGo(t *testing.T) {
 		{"/definitions/repository/properties/visibility", visibilities},
 		{"/definitions/ruleset/properties/target", rulesetTargets},
 		{"/definitions/ruleset/properties/enforcement", rulesetEnforcemts},
+		{"/definitions/actions_policy/properties/enforcement", actionsPolicyEnforcements},
 	}
 	doc := readSchemaDoc(t)
 	for _, tt := range tests {
