@@ -120,6 +120,7 @@ jobs:
 
 `@main` の参照と、`claude-review` が呼ぶ `anthropics/claude-code-action` は、呼び出し側で `gh actions-lock` を
 実行して `actions.lock` に記録する。この action の更新を取り込むときは `gh actions-lock --relock` で記録を進める。
+gh-manage 自身は [claude-review.yaml](../../.github/workflows/claude-review.yaml) から `$/` で呼び、base の commit の action を使う。
 
 ## リポジトリへの入れ方
 

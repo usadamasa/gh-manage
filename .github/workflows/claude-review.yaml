@@ -1,0 +1,73 @@
+name: claude-review
+
+# PR に claude-review ラベルを付けると、actions/claude-review で差分をレビューし、結果を PR に書く。
+# 仕組みと使い方は actions/claude-review/README.md。
+# pull_request_target なので workflow と $/ の action は base の commit から読む。PR の head は checkout しない
+"on":
+  pull_request_target:
+    types:
+      - labeled
+
+# claude-review ラベルの run だけを PR ごとの group にまとめ、前の run を取り消す
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name == 'claude-review' && 'review' || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  judge:
+    if: github.event.label.name == 'claude-review'
+    runs-on: ubuntu-latest
+    # Claude の step はこの timeout で切る (composite の step は timeout-minutes を持てない)
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    # action が出力を返さずに落ちたときも high の error として後段へ渡す
+    outputs:
+      verdict: ${{ steps.review.outputs.verdict }}
+      risk: ${{ steps.review.outputs.risk || 'high' }}
+      source: ${{ steps.review.outputs.source || 'error' }}
+      head-sha: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # ref を指定しない checkout は base を取る。claude-code-action は workspace に git の repository を要する
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: review
+        uses: $/actions/claude-review
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 共有の action は他のリポジトリで動き、settings/ は apply で全リポジトリの設定を書き換える
+          high-risk-paths: |
+            ^actions/
+            ^settings/
+            ^scripts/
+            (^|/)\.go-arch-lint\.ya?ml$
+          review-instructions: |
+            このリポジトリは gh-manage。自分が保有する GitHub リポジトリの設定を宣言的に管理する Go の CLI
+            (live を読んで差分を出し、apply で書き込む stateless な reconciler) と、
+            他のリポジトリから呼ばれる共有の composite action (actions/) を持つ。
+            GitHub API への書き込み (何を作る・変える・消すか) や plan の差分の判定が変わるなら high にする。
+
+  post:
+    needs:
+      - judge
+    # judge が失敗しても error の high を書く。ラベルの付け直しで取り消された run は書かない
+    if: ${{ !cancelled() && github.event.label.name == 'claude-review' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # issues: write はラベルを付け外しする issues API のため
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      # $/ の action を読むために base を checkout する
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/actions/claude-review-post
+        with:
+          verdict: ${{ needs.judge.outputs.verdict }}

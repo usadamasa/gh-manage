@@ -2,7 +2,8 @@
 # repository と rulesets は base のまま。allowed_merge_methods は base の merge だけに合わせる (bootstrap の drift 修正)
 # GH_MANAGE_TOKEN は gh-manage 自身の workflow が使う secret で、値は手で置く (docs/setup-token.md)。
 # GH_AUTOMATION_TOKEN、DEPENDABOT_AUTOMERGE_TOKEN、CLAUDE_CODE_OAUTH_TOKEN は他のリポジトリへ配る値の置き場で、
-# gh-manage 自身へは配らない。どれも配布物ではないので data にする
+# gh-manage 自身へは配らない。どれも配布物ではないので data にする。
+# CLAUDE_CODE_OAUTH_TOKEN は gh-manage 自身の claude-review.yaml もそのまま読む
 data:
   secrets:
     - GH_MANAGE_TOKEN
@@ -10,7 +11,34 @@ data:
     - DEPENDABOT_AUTOMERGE_TOKEN
     - CLAUDE_CODE_OAUTH_TOKEN
 topics: [tier-2]
+# event policy を持たない public リポジトリの pull_request_target は既定の policy で止まる。
+# claude-review.yaml だけに絞って pull_request_target を許す。allowed_events は allowlist なので、
+# workflow を絞らないと ci.yaml などの push と pull_request まで止まる
+actions_policies:
+  claude-review-pull-request-target:
+    enforcement: active
+    conditions:
+      workflow_path:
+        include:
+          - .github/workflows/claude-review.yaml
+        exclude: []
+    rules:
+      - type: restrict_action_events
+        parameters:
+          allowed_events:
+            - pull_request_target
 labels:
+  # PR に付けると claude-review のレビューが動き、レビューを書いた後に workflow が外す
+  claude-review:
+    color: "0e8a16"
+    description: "Claude にコードレビューさせる (付けると workflow が動き、終わると外れる)"
+  # claude-review のレビューを書き終えた PR に workflow がリスクの判定を付け、反対側を外す
+  "risk: low":
+    color: "c2e0c6"
+    description: "claude-review の判定で、人のレビューを経ずにマージしてよい変更"
+  "risk: high":
+    color: "d93f0b"
+    description: "claude-review の判定で、人のレビューが要る変更 (判定の失敗を含む)"
   # 過去の issue に付いている
   chore:
     color: "ededed"
