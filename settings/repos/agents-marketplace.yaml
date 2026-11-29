@@ -17,6 +17,10 @@ labels:
   claude-review:
     color: "0e8a16"
     description: "Claude にコードレビューさせる (付けると workflow が動き、終わると外れる)"
+  # claude-review のレビューを書き終えた PR に workflow が付ける
+  claude-reviewed:
+    color: "5319e7"
+    description: "Claude のレビューが済んだ (claude-review workflow が付ける)"
   # 機能の領域
   "area: dev-workflow":
     color: "1d76db"
