@@ -1,6 +1,10 @@
 # yaml-language-server: $schema=../schema.json
 # repository と ruleset は base のまま
+# CLAUDE_CODE_OAUTH_TOKEN は PR をレビューする claude-code-action の認証 (claude setup-token で作る OAuth トークン)
 topics: [tier-2]
+secrets:
+  CLAUDE_CODE_OAUTH_TOKEN:
+    from_env: CLAUDE_CODE_OAUTH_TOKEN
 labels:
   # Dependabot が付ける
   dependencies:

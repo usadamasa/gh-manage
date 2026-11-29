@@ -56,6 +56,7 @@ gh-manage リポジトリの Actions secret に置く。
 | `TAGPR_PRIVATE_KEY` | 配布する secret の値 (settings の `from_env: TAGPR_PRIVATE_KEY` が参照する) |
 | `GH_AUTOMATION_TOKEN` | 配布する secret の値 (settings の `from_env: GH_AUTOMATION_TOKEN` が参照する)。作り方は下 |
 | `DEPENDABOT_AUTOMERGE_TOKEN` | 配布する Dependabot secret の値 (settings の `from_env: DEPENDABOT_AUTOMERGE_TOKEN` が参照する)。Dependabot の PR を auto-merge する PAT |
+| `CLAUDE_CODE_OAUTH_TOKEN` | 配布する secret の値 (settings の `from_env: CLAUDE_CODE_OAUTH_TOKEN` が参照する)。`claude setup-token` で作る OAuth トークンで、claude-code-action の認証に使う |
 
 ```bash
 gh secret set GH_MANAGE_TOKEN --repo usadamasa/gh-manage
