@@ -165,8 +165,10 @@ jobs:
     #   copy-pattern: '^(bug|enhancement|area: .+)$'  # 既定は種類と area: *
 ```
 
-gh-actions-lock は別リポジトリの reusable workflow を固定しない ([github/gh-actions-lock#179](https://github.com/github/gh-actions-lock/issues/179))。
-呼び出し側の lockfile には `[]` と載るだけなので、`@main` は gh-manage の main へ push した時点で全呼び出し側の実行内容が変わる
+gh-actions-lock は別リポジトリの reusable workflow を固定しない
+([github/gh-actions-lock#179](https://github.com/github/gh-actions-lock/issues/179))。
+呼び出し側の lockfile には `[]` と載るだけなので、`@main` は gh-manage の main へ push した時点で、
+全呼び出し側の実行内容が変わる
 (`@main` の composite action は lockfile の commit で止まるのと違う)。止めたいときは commit SHA で呼ぶ。
 
 ## 開発
