@@ -64,7 +64,8 @@ gh secret set GH_MANAGE_TOKEN --repo usadamasa/gh-manage
 
 `GH_AUTOMATION_TOKEN` は、配布先の workflow が push や PR の作成をして CI を走らせるための fine-grained PAT。
 `GITHUB_TOKEN` で作った PR では CI が走らないので PAT を渡す。今の使い道は private のリポジトリで
-flake.lock を上げる workflow (DeterminateSystems/update-flake-lock)。Dependabot の nix は private に対応しない。
+flake.lock を上げる workflow ([actions/update-flake-lock](../actions/update-flake-lock/README.md))。
+Dependabot の nix は private に対応しない。
 
 | 項目 | 値 |
 | --- | --- |
