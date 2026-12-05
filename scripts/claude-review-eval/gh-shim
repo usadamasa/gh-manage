@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# prepare.sh が PATH の先頭に gh として置く。actions/claude-review/prepare.sh の compare API の呼び出しに、
+# case の差分 (EVAL_DIFF) と、差分から作ったファイル一覧 (EVAL_COMPARE) を返す
+set -euo pipefail
+: "${EVAL_DIFF:?}" "${EVAL_COMPARE:?}"
+
+if [ "${1:-}" != api ]; then
+  printf 'gh-shim: unsupported command: %s\n' "$*" >&2
+  exit 2
+fi
+for arg in "$@"; do
+  if [ "$arg" = 'Accept: application/vnd.github.diff' ]; then
+    cat "$EVAL_DIFF"
+    exit 0
+  fi
+done
+cat "$EVAL_COMPARE"

@@ -175,6 +175,9 @@ workflow のファイル名は `actions_policies` の `workflow_path` と揃え�
 
 ラベルは最後にレビューした head SHA の判定で、その後の push では変わらない。今の head の判定は commit status で見る。
 
+prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`.github/workflows/claude-review-eval.yaml`) で、
+変更した ref の prompt を `evals/claude-review/` の case に回して main と比べる。
+
 ### コメントの見た目
 
 上から次の順に並ぶ。描画は [render.jq](../claude-review-post/render.jq)。

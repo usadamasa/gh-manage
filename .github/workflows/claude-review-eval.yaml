@@ -1,0 +1,166 @@
+name: claude-review-eval
+
+# claude-review の prompt (prompt-ref の actions/claude-review/prompt.md) で、evals/claude-review/ の case の差分を runs 回レビューし、
+# case の classify.jq で分けた件数と指摘を step summary に書く。手元の claude では CI の振る舞いが再現しないので、
+# 本番と同じ runner と claude-code-action で回す。PR へは何も書かない
+"on":
+  workflow_dispatch:
+    inputs:
+      prompt-ref:
+        description: '評価する prompt の git ref (branch・tag・commit)'
+        type: string
+        required: true
+        default: main
+      case:
+        description: 'evals/claude-review/ の case'
+        type: choice
+        required: true
+        options:
+          - pr144-ci-only
+          - pr144-dollar-uses
+      runs:
+        description: 'レビューする回数'
+        type: number
+        required: true
+        default: 5
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      base-sha: ${{ steps.plan.outputs.base-sha }}
+      runs: ${{ steps.plan.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        env:
+          CASE_NAME: ${{ inputs.case }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          printf 'base-sha=%s\n' "$(jq -r .base_sha "evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
+          printf 'runs=%s\n' "$(jq -n -c --argjson n "$RUNS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+
+  review:
+    needs:
+      - plan
+    runs-on: ubuntu-latest
+    # Claude の step はこの timeout で切る
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+      # 本番と同じく、workspace には base だけを置く。評価の script と prompt は workspace の外へ移す
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.base-sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: claude-review-eval-tools
+          sparse-checkout: |
+            actions/claude-review
+            evals/claude-review
+            scripts/claude-review-eval
+          persist-credentials: false
+      # prompt-ref はフォークの PR の ref も指せるので、prompt.md だけを取る (その ref の script をこの job で動かさない)
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.prompt-ref }}
+          path: claude-review-eval-arm
+          sparse-checkout: actions/claude-review/prompt.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - shell: bash
+        run: |
+          mv claude-review-eval-tools "$RUNNER_TEMP/eval-tools"
+          mv claude-review-eval-arm "$RUNNER_TEMP/eval-arm"
+
+      - id: prepare
+        shell: bash
+        env:
+          CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ inputs.case }}
+          ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
+          PROMPT_FILE: ${{ runner.temp }}/eval-arm/actions/claude-review/prompt.md
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
+
+      # actions/claude-review/action.yml の claude の step と同じ pin・settings・claude_args (tests/claude-review-eval.bats が見る)
+      - id: claude
+        if: steps.prepare.outputs.call-claude == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1.0.290
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          settings: >-
+            {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+            "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+          claude_args: >-
+            --permission-mode default
+            --max-turns 30
+            --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+
+      # structured_output は環境変数に載せずファイルに書く。書き方と理由は actions/claude-review-post/action.yml の同じ step
+      - shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: |
+          jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+          ${{ toJSON(steps.claude.outputs.structured_output) }}
+          CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+
+      - shell: bash
+        env:
+          RUN: ${{ matrix.run }}
+          CLASSIFY: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ inputs.case }}/classify.jq
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/eval-result"
+          "$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/collect.sh" > "$RUNNER_TEMP/eval-result/$RUN.json"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: claude-review-eval-${{ matrix.run }}
+          path: ${{ runner.temp }}/eval-result/${{ matrix.run }}.json
+          if-no-files-found: error
+
+  summarize:
+    needs:
+      - review
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: scripts/claude-review-eval
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: claude-review-eval-*
+          path: ${{ runner.temp }}/eval-result
+          merge-multiple: true
+      - shell: bash
+        env:
+          CASE_NAME: ${{ inputs.case }}
+          PROMPT_REF: ${{ inputs.prompt-ref }}
+        run: scripts/claude-review-eval/summarize.sh "$RUNNER_TEMP"/eval-result/*.json >> "$GITHUB_STEP_SUMMARY"
