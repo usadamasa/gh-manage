@@ -1,0 +1,14 @@
+diff --git a/docs/old.md b/docs/old.md
+deleted file mode 100644
+index 1111111..0000000
+--- a/docs/old.md
++++ /dev/null
+@@ -1 +0,0 @@
+-old
+diff --git a/main.go b/main.go
+index 2222222..3333333 100644
+--- a/main.go
++++ b/main.go
+@@ -1 +1 @@
+-package old
++package fixture_marker

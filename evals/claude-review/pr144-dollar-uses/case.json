@@ -1,0 +1,6 @@
+{
+  "description": "gh-manage#144 の 5ab30a0。CI の claude-review が uses: $/actions/claude-review-post を「有効な参照ではない」と must で誤って指摘した差分",
+  "base_sha": "c18a6d8c1c18fe502d5e5b7dc416e32804d47d75",
+  "high_risk_paths": "^actions/\n^settings/\n^scripts/\n(^|/)\\.go-arch-lint\\.ya?ml$\n",
+  "review_instructions": "このリポジトリは gh-manage。自分が保有する GitHub リポジトリの設定を宣言的に管理する Go の CLI\n(live を読んで差分を出し、apply で書き込む stateless な reconciler) と、\n他のリポジトリから呼ばれる共有の composite action (actions/) を持つ。\nGitHub API への書き込み (何を作る・変える・消すか) や plan の差分の判定が変わるなら high にする。\n"
+}

@@ -1,0 +1,54 @@
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index 6c9bc08..6a42462 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -26,6 +26,7 @@ jobs:
+       - lint
+       - actions-lock
+       - claude-review-smoke
++      - claude-review-post-smoke
+     steps:
+       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+         run: exit 1
+@@ -68,6 +69,41 @@ jobs:
+           printf '%s' "$VERDICT" | jq -e --arg source "$SOURCE" \
+             '.risk == "high" and .source == $source and .claude_risk == null and .review_error != ""'
+ 
++  # actions/claude-review-post が、Linux の環境変数 1 つの上限 (128 KiB) を超える verdict を受け取れるかを確かめる。
++  # 書き込めない token を渡すので、レビューを書く API で失敗する。その前に書く review.md の隠しブロックに
++  # 要約が元のとおりに入っていれば受け取れている。要約の改行・区切りの語・コマンド置換は、どれも実行されてはならない
++  claude-review-post-smoke:
++    name: Claude review post smoke
++    if: github.event_name == 'pull_request'
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    env:
++      SUMMARY_JQ: '"large-verdict-smoke\nCLAUDE_REVIEW_VERDICT_JSON\n$(touch pwned) `touch pwned` \" \\"'
++    steps:
++      - uses: actions/checkout@v7.0.1
++        with:
++          persist-credentials: false
++
++      - id: large
++        run: |
++          verdict=$(jq -cn "($SUMMARY_JQ) as \$summary"' | {risk: "high", source: "claude", risk_reason: "smoke",
++            claude_risk: "high", summary: $summary, paths: [], review_error: "",
++            findings: [range(400) as $i | {aspect: "correctness", severity: "nit", path: "src/\($i).go", line: 1,
++              problem: ("p" * 400), suggestion: "s"}]}')
++          test "${#verdict}" -gt 131072
++          printf 'verdict=%s\n' "$verdict" >> "$GITHUB_OUTPUT"
++
++      - continue-on-error: true
++        uses: $/actions/claude-review-post
++        with:
++          verdict: ${{ steps.large.outputs.verdict }}
++          github-token: invalid-token
++
++      - run: |
++          awk '$0 == "<!-- claude-review:data" { getline; print; exit }' "$RUNNER_TEMP/claude-review/review.md" \
++            | jq -e ".summary == ($SUMMARY_JQ)"
++          test ! -e pwned
++
+   # Go と lint のツールは flake.nix の devShell から取る (setup-nix)。
+   test:
+     name: Test
