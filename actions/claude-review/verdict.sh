@@ -3,7 +3,8 @@
 # リスクは既定を high にし、固定パスに触れず、schema の検証を通った Claude の low だけを low にする (fail-closed)。
 # 固定パスに触れても、Claude のレビュー (要約と指摘) は残す。
 #
-# 入力 (env): FORCED_PATHS (改行区切り), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome), STRUCTURED_OUTPUT,
+# 入力 (env): FORCED_PATHS (改行区切り), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome),
+#             STRUCTURED_OUTPUT_FILE (claude-code-action の structured_output を書いたファイル。ファイルで受ける理由は action.yml),
 #             EXECUTION_FILE (claude-code-action の execution_file。SDK のメッセージの配列)
 # 出力: {"risk": "low"|"high", "source": "path"|"claude"|"error", "risk_reason": str,
 #        "claude_risk": "low"|"high"|null, "summary": str, "findings": [...], "paths": [...], "review_error": str,
@@ -16,7 +17,10 @@ set -euo pipefail
 readonly FORCED_PATHS=${FORCED_PATHS:-}
 readonly SKIP_REASON=${SKIP_REASON:-}
 readonly CLAUDE_OUTCOME=${CLAUDE_OUTCOME:-}
-readonly STRUCTURED_OUTPUT=${STRUCTURED_OUTPUT:-}
+: "${STRUCTURED_OUTPUT_FILE:?}"
+# export しない。子のプロセスの環境に載せると、環境変数の上限で jq が起動できなくなる
+structured_output=$(< "$STRUCTURED_OUTPUT_FILE")
+readonly structured_output
 readonly EXECUTION_FILE=${EXECUTION_FILE:-}
 
 # 費用は記録のためだけに使う。読めないときは null にし、判定は止めない
@@ -64,20 +68,22 @@ if [ -n "$SKIP_REASON" ]; then
   review_error=$SKIP_REASON
 elif [ "$CLAUDE_OUTCOME" != success ]; then
   review_error="Claude の step が成功しなかった (outcome: ${CLAUDE_OUTCOME:-なし})"
-elif [ -z "$STRUCTURED_OUTPUT" ]; then
+elif [ -z "$structured_output" ]; then
   review_error="Claude の structured_output が空"
-elif ! err=$(printf '%s' "$STRUCTURED_OUTPUT" | jq empty 2>&1); then
+elif ! err=$(printf '%s' "$structured_output" | jq empty 2>&1); then
   review_error="Claude の structured_output が JSON として読めない: $err"
-elif ! printf '%s' "$STRUCTURED_OUTPUT" | jq -e "$VALID" > /dev/null; then
+elif ! printf '%s' "$structured_output" | jq -e "$VALID" > /dev/null; then
   review_error="Claude の structured_output が schema に合わない"
 else
-  review=$(printf '%s' "$STRUCTURED_OUTPUT" | jq -c .)
+  review=$(printf '%s' "$structured_output" | jq -c .)
 fi
 readonly review review_error
 
-jq -cn --argjson review "$review" --arg review_error "$review_error" --arg paths "$FORCED_PATHS" \
+# review は標準入力で渡す。引数 1 つにも環境変数と同じ 128 KiB の上限が掛かる
+printf '%s' "$review" | jq -c --arg review_error "$review_error" --arg paths "$FORCED_PATHS" \
   --argjson usage "$usage" '
-  ($paths | split("\n") | map(select(. != ""))) as $paths
+  . as $review
+  | ($paths | split("\n") | map(select(. != ""))) as $paths
   | (if ($paths | length) > 0 then
        {risk: "high", source: "path", risk_reason: "レビューに委ねない固定パスに触れている"}
      elif $review == null then
