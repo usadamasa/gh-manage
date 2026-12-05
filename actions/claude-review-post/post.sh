@@ -5,10 +5,11 @@
 # approve も request changes もしない。status の context は claude-review で、必須の check にはしない。
 #
 # 入力 (env): REPO (owner/name), PR_NUMBER, HEAD_SHA, RUN_URL, WORK_DIR (絶対パス), TRIGGER_LABEL,
-#             VERDICT (verdict.sh の出力。空なら error の high), MAX_ROUNDS (レビューの回数の上限。既定 3)
+#             VERDICT_FILE (verdict.sh の出力を書いたファイル。中身が空なら error の high),
+#             MAX_ROUNDS (レビューの回数の上限。既定 3)。verdict をファイルで受ける理由は action.yml
 set -euo pipefail
 
-: "${REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${WORK_DIR:?}" "${TRIGGER_LABEL:?}"
+: "${REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${WORK_DIR:?}" "${TRIGGER_LABEL:?}" "${VERDICT_FILE:?}"
 if [[ "$WORK_DIR" != /* ]]; then
   printf 'post: WORK_DIR must be absolute: %s\n' "$WORK_DIR" >&2
   exit 2
@@ -30,7 +31,8 @@ fi
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly SCRIPT_DIR
 
-verdict=${VERDICT:-}
+# export しない。子のプロセスの環境に載せると、環境変数の上限で jq や gh が起動できなくなる
+verdict=$(< "$VERDICT_FILE")
 readonly SHAPE='(.risk | IN("low", "high")) and (.risk_reason | type == "string") and (.summary | type == "string")
   and (.findings | type == "array") and (.paths | type == "array") and (.review_error | type == "string")
   and all(.paths[]; type == "string")

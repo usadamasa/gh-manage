@@ -24,6 +24,17 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # verdict は環境変数に載せず、step の script の本文を通してファイルに書く (Linux は環境変数 1 つを 128 KiB までに限る)。
+    # toJSON は文字列を改行の無い 1 行の JSON にするので、quote した heredoc の区切りの行とは一致せず、shell も展開しない。
+    # inputs.verdict を toJSON を通さずに run へ書かない (PR から命令を差し込まれる)
+    - shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/claude-review
+      run: |
+        mkdir -p "$WORK_DIR"
+        jq -r . > "$WORK_DIR/verdict.txt" <<'CLAUDE_REVIEW_VERDICT_JSON'
+        ${{ toJSON(inputs.verdict) }}
+        CLAUDE_REVIEW_VERDICT_JSON
     - shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
@@ -34,5 +45,5 @@ runs:
         WORK_DIR: ${{ runner.temp }}/claude-review
         TRIGGER_LABEL: ${{ inputs.trigger-label }}
         MAX_ROUNDS: ${{ inputs.max-rounds }}
-        VERDICT: ${{ inputs.verdict }}
+        VERDICT_FILE: ${{ runner.temp }}/claude-review/verdict.txt
       run: '"$GITHUB_ACTION_PATH/post.sh"'

@@ -74,13 +74,23 @@ runs:
           --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
           --json-schema '${{ steps.prepare.outputs.schema }}'
 
+    # structured_output は環境変数に載せずファイルに書く。書き方と理由は actions/claude-review-post/action.yml の同じ step
+    - shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/claude-review
+      run: |
+        mkdir -p "$WORK_DIR"
+        jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+        ${{ toJSON(steps.claude.outputs.structured_output) }}
+        CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+
     - id: verdict
       shell: bash
       env:
         FORCED_PATHS: ${{ steps.prepare.outputs.forced-paths }}
         SKIP_REASON: ${{ steps.prepare.outputs.skip-reason }}
         CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
-        STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
         EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
       run: |
         verdict=$("$GITHUB_ACTION_PATH/verdict.sh")
