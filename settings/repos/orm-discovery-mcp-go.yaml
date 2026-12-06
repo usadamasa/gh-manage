@@ -45,12 +45,6 @@ labels:
   voc:
     color: "D4C5F9"
     description: "Voice of Customer entry"
-  idea:
-    color: "c2e0c6"
-    description: "検討段階のアイデア (旧 backlog の idea)"
-  task:
-    color: "1d76db"
-    description: "着手予定の作業 (旧 backlog の task)"
   # 機能の領域 (表は orm-discovery-mcp-go の .claude/CLAUDE.md)
   "area: search":
     color: "1d76db"
@@ -82,85 +76,3 @@ labels:
   "area: dev":
     color: "1d76db"
     description: "CI・lint・テスト・Taskfile・nix・開発用 skill"
-  # 旧 backlog のタグ
-  api-expansion:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  discovery:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  search:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  mcp-surface:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  graphql:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  resource:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  quality-eval:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  openapi:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  integration-api:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  efficiency:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  book-search:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  api-contract:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  topics:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  testing:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  recommendation:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  observability:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  live-events:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  learning-plan:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  integration:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  history:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  design:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  cross-content:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  cookie:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  behavioral:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  annotations:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  analytics:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
-  agent:
-    color: "bfdadc"
-    description: "旧 backlog のタグ"
