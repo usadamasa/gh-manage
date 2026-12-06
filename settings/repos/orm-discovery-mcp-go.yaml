@@ -51,6 +51,37 @@ labels:
   task:
     color: "1d76db"
     description: "着手予定の作業 (旧 backlog の task)"
+  # 機能の領域 (表は orm-discovery-mcp-go の .claude/CLAUDE.md)
+  "area: search":
+    color: "1d76db"
+    description: "orm search・orm suggest と検索クエリキャッシュ"
+  "area: answers":
+    color: "1d76db"
+    description: "orm ask・orm answer"
+  "area: book":
+    color: "1d76db"
+    description: "orm book のサブコマンド"
+  "area: collections":
+    color: "1d76db"
+    description: "orm playlist・orm collections"
+  "area: history":
+    color: "1d76db"
+    description: "orm history のサブコマンドと履歴系の orm prompt"
+  "area: auth":
+    color: "1d76db"
+    description: "orm-login・Cookie の検証・1Password からの資格情報解決"
+  "area: cli":
+    color: "1d76db"
+    description: "カタログ・dispatch・出力整形・orm status・orm version"
+  "area: api-capture":
+    color: "1d76db"
+    description: "openapi.yaml・capture-scenarios・未取り込み API の探索"
+  "area: plugin":
+    color: "1d76db"
+    description: "配布 skill・agent・hooks・bin のラッパー・学習系の orm prompt"
+  "area: dev":
+    color: "1d76db"
+    description: "CI・lint・テスト・Taskfile・nix・開発用 skill"
   # 旧 backlog のタグ
   api-expansion:
     color: "bfdadc"
