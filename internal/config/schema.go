@@ -21,6 +21,7 @@ type Settings struct {
 	ManagedTopic string             `yaml:"managed_topic,omitempty"`
 	Repository   Repository         `yaml:"repository,omitempty"`
 	Topics       []string           `yaml:"topics,omitempty"`
+	Security     Security           `yaml:"security,omitempty"`
 	Rulesets     map[string]Ruleset `yaml:"rulesets,omitempty"`
 	// ActionsPolicies は repository の Actions policy (workflow execution protections)。キーが policy の名前。
 	ActionsPolicies   map[string]ActionsPolicy `yaml:"actions_policies,omitempty"`
@@ -84,6 +85,18 @@ type Repository struct {
 	SquashMergeCommitMessage *string `yaml:"squash_merge_commit_message,omitempty" json:"squash_merge_commit_message,omitempty"`
 	MergeCommitTitle         *string `yaml:"merge_commit_title,omitempty" json:"merge_commit_title,omitempty"`
 	MergeCommitMessage       *string `yaml:"merge_commit_message,omitempty" json:"merge_commit_message,omitempty"`
+}
+
+// Security holds the security features of a repository. true は有効、false は無効。
+// desired の nil は「宣言していない」、live の nil は「このリポジトリでは使えない」を表す。
+type Security struct {
+	SecretScanning                *bool `yaml:"secret_scanning,omitempty" json:"secret_scanning,omitempty"`
+	SecretScanningPushProtection  *bool `yaml:"secret_scanning_push_protection,omitempty" json:"secret_scanning_push_protection,omitempty"`
+	PrivateVulnerabilityReporting *bool `yaml:"private_vulnerability_reporting,omitempty" json:"private_vulnerability_reporting,omitempty"`
+	DependabotAlerts              *bool `yaml:"dependabot_alerts,omitempty" json:"dependabot_alerts,omitempty"`
+	DependabotSecurityUpdates     *bool `yaml:"dependabot_security_updates,omitempty" json:"dependabot_security_updates,omitempty"`
+	// CodeQLDefaultSetup は有効か無効かだけを持つ。言語は GitHub の自動検出に任せる。
+	CodeQLDefaultSetup *bool `yaml:"codeql_default_setup,omitempty" json:"codeql_default_setup,omitempty"`
 }
 
 // Ruleset is a repository ruleset. The map key in Settings.Rulesets is its name.
@@ -287,6 +300,7 @@ func (s *Settings) validate() error {
 		}
 	}
 	errs = append(errs, validateRepository(s.Repository)...)
+	errs = append(errs, validateSecurity(s.Security, s.Repository.Visibility)...)
 	errs = append(errs, validateVariables(s.Variables)...)
 	errs = append(errs, validateSecrets("secrets", s.Secrets)...)
 	errs = append(errs, validateSecrets("dependabot_secrets", s.DependabotSecrets)...)
@@ -353,6 +367,26 @@ func validateRepository(r Repository) []error {
 		return []error{fmt.Errorf("repository.visibility: %q は %v のどれかにする", *v, visibilities)}
 	}
 	return nil
+}
+
+// validateSecurity rejects features that a personal account can use only on public repositories.
+func validateSecurity(s Security, visibility *string) []error {
+	if visibility == nil || *visibility != "private" {
+		return nil
+	}
+	publicOnly := map[string]*bool{
+		"secret_scanning":                 s.SecretScanning,
+		"secret_scanning_push_protection": s.SecretScanningPushProtection,
+		"private_vulnerability_reporting": s.PrivateVulnerabilityReporting,
+		"codeql_default_setup":            s.CodeQLDefaultSetup,
+	}
+	var errs []error
+	for _, key := range sortedKeys(publicOnly) {
+		if publicOnly[key] != nil {
+			errs = append(errs, fmt.Errorf("security.%s: private のリポジトリでは使えない。overlay で null にする", key))
+		}
+	}
+	return errs
 }
 
 func validateVariables(vars Variables) []error {

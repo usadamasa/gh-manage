@@ -8,6 +8,7 @@ Terraform のような state ファイルは持たず、毎回 GitHub API から
 | 対象 | 内容 |
 | --- | --- |
 | 一般設定 | delete_branch_on_merge、wiki / projects / issues の有効・無効、merge 方式、visibility、description、topics |
+| セキュリティ設定 | secret scanning、push protection、private vulnerability reporting、Dependabot alerts / security updates、CodeQL の default setup |
 | ruleset | default branch の保護 (削除・force push の禁止、PR 必須、required status checks) |
 | Actions policy | workflow を動かせるイベントと actor の制限 (workflow execution protections) |
 | variables / secrets | Actions の variable と secret、Dependabot の secret を指定したリポジトリへ配布 |
@@ -58,6 +59,13 @@ repository:                 # PATCH /repos/{owner}/{repo} のフィールドを�
   has_wiki: false
   has_projects: false
   delete_branch_on_merge: true
+security:                   # true で有効、false で無効。private で使えるのは dependabot_* だけで、ほかを書くとエラーになる
+  secret_scanning: true
+  secret_scanning_push_protection: true
+  private_vulnerability_reporting: true
+  dependabot_alerts: true
+  dependabot_security_updates: true
+  codeql_default_setup: true  # 言語は GitHub の自動検出に任せる
 rulesets:                   # キーが ruleset の名前。名前で upsert する
   main:
     target: branch
@@ -103,6 +111,7 @@ labels:                     # キーが label の名前。名前で upsert す�
 # settings/repos/agents-config.yaml
 repository:
   visibility: private
+security: null              # base の宣言をまとめて外す
 data:                       # 管理しないが存在を前提にするもの (Terraform の data source)
   secrets: [DEPLOY_TOKEN]   # 作らず消さず、live に無ければ plan がエラー。種類は prune と同じ 6 つ
 ```

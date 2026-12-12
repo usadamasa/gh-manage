@@ -240,6 +240,19 @@ func TestRender(t *testing.T) {
 			want:    func(s *Settings) { s.Variables = Variables{"GO_VERSION": {Value: "1.10"}} },
 		},
 		{
+			name: "private でも Dependabot の設定は書ける",
+			overlay: `repository:
+  visibility: private
+security:
+  dependabot_alerts: true
+  dependabot_security_updates: false
+`,
+			want: func(s *Settings) {
+				s.Repository.Visibility = new("private")
+				s.Security = Security{DependabotAlerts: new(true), DependabotSecurityUpdates: new(false)}
+			},
+		},
+		{
 			name:    "variable は from_env でも書ける",
 			overlay: "variables:\n  CLIENT_ID:\n    from_env: TAGPR_CLIENT_ID\n",
 			want:    func(s *Settings) { s.Variables = Variables{"CLIENT_ID": {FromEnv: "TAGPR_CLIENT_ID"}} },
@@ -302,6 +315,26 @@ func TestRender_ValidationErrors(t *testing.T) {
 		{"rule の type が空", "rulesets:\n  main:\n    rules:\n      - parameters: {}\n", "type"},
 		{"ruleset の target が無い", "rulesets:\n  other:\n    enforcement: active\n", "other"},
 		{"managed_topic が topic の命名規則から外れる", "managed_topic: \"Managed Topic\"\n", "managed_topic"},
+		{"private の secret_scanning", `repository:
+  visibility: private
+security:
+  secret_scanning: true
+`, "security.secret_scanning:"},
+		{"private の push protection", `repository:
+  visibility: private
+security:
+  secret_scanning_push_protection: true
+`, "security.secret_scanning_push_protection:"},
+		{"private の脆弱性報告", `repository:
+  visibility: private
+security:
+  private_vulnerability_reporting: true
+`, "security.private_vulnerability_reporting:"},
+		{"private の CodeQL", `repository:
+  visibility: private
+security:
+  codeql_default_setup: false
+`, "security.codeql_default_setup:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

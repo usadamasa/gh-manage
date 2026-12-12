@@ -12,6 +12,7 @@
       "anyOf": [{ "type": "null" }, { "const": "" }, { "$ref": "#/definitions/topic" }]
     },
     "repository": { "$ref": "#/definitions/repository" },
+    "security": { "$ref": "#/definitions/security" },
     "topics": {
       "type": ["array", "null"],
       "items": { "$ref": "#/definitions/topic" }
@@ -134,6 +135,22 @@
         "squash_merge_commit_message": { "type": ["string", "null"] },
         "merge_commit_title": { "type": ["string", "null"] },
         "merge_commit_message": { "type": ["string", "null"] }
+      }
+    },
+    "security": {
+      "description": "セキュリティ機能の有効・無効。書かないキーは plan で比べない。private で使えるのは dependabot_* だけ。",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "secret_scanning": { "type": ["boolean", "null"] },
+        "secret_scanning_push_protection": { "type": ["boolean", "null"] },
+        "private_vulnerability_reporting": { "type": ["boolean", "null"] },
+        "dependabot_alerts": { "type": ["boolean", "null"] },
+        "dependabot_security_updates": { "type": ["boolean", "null"] },
+        "codeql_default_setup": {
+          "description": "CodeQL の default setup。言語は GitHub の自動検出に任せる。対象の言語が無いリポジトリでは比べない。",
+          "type": ["boolean", "null"]
+        }
       }
     },
     "ruleset": {

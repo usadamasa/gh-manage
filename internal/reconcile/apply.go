@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/usadamasa/gh-manage/internal/config"
@@ -28,6 +29,7 @@ const (
 	ActDeleteSecret        ActionOp = "delete_secret"
 	ActUpsertLabel         ActionOp = "upsert_label"
 	ActDeleteLabel         ActionOp = "delete_label"
+	ActUpdateSecurity      ActionOp = "update_security"
 )
 
 // Kinds as they appear in Change.Kind (and Action.Kind for secrets).
@@ -36,6 +38,7 @@ const (
 	KindDependabotSecret = "dependabot_secret" // #nosec G101 -- 種類の名前で、資格情報ではない
 	KindLabel            = "label"
 	KindActionsPolicy    = "actions_policy"
+	KindSecurity         = "security"
 )
 
 // Action is one write to GitHub. 使うフィールドは Op で決まる。
@@ -52,6 +55,7 @@ type Action struct {
 	Value         string               // ActCreateVariable / ActUpdateVariable
 	Kind          string               // ActPutSecret / ActDeleteSecret: KindSecret or KindDependabotSecret
 	Secret        config.Secret        // ActPutSecret
+	Security      config.Security      // ActUpdateSecurity: nil のキーは書かない
 }
 
 // CheckPublish rejects plans that turn a private repository public.
@@ -107,7 +111,29 @@ func Actions(p RepoPlan, desired *config.Settings) ([]Action, error) {
 	acts = append(acts, variableActions(p.Changes, desired.Variables)...)
 	acts = append(acts, secretActions(KindSecret, p.Changes, desired.Secrets)...)
 	acts = append(acts, secretActions(KindDependabotSecret, p.Changes, desired.DependabotSecrets)...)
-	return append(acts, labelActions(p.Changes, desired.Labels)...), nil
+	acts = append(acts, labelActions(p.Changes, desired.Labels)...)
+	return append(acts, securityActions(changedSecurity(p.Changes, desired.Security))...), nil
+}
+
+// changedSecurity keeps only the fields of desired that the plan changes.
+func changedSecurity(changes []Change, desired config.Security) config.Security {
+	var out config.Security
+	d, o := reflect.ValueOf(desired), reflect.ValueOf(&out).Elem()
+	for i := range d.NumField() {
+		key := jsonKey(d.Type().Field(i))
+		if slices.ContainsFunc(changes, func(c Change) bool { return c.Kind == KindSecurity && c.Key == key }) {
+			o.Field(i).Set(d.Field(i))
+		}
+	}
+	return out
+}
+
+// securityActions writes sec once. 書き込みの途中で失敗しうる CodeQL を含むので、ほかの Action の後に置く。
+func securityActions(sec config.Security) []Action {
+	if sec == (config.Security{}) {
+		return nil
+	}
+	return []Action{{Op: ActUpdateSecurity, Security: sec}}
 }
 
 // labelActions writes each changed label once with its whole declaration, and deletes the pruned ones.
@@ -170,7 +196,10 @@ func createActions(desired *config.Settings) ([]Action, error) {
 	for _, name := range sortedKeys(desired.Labels) {
 		acts = append(acts, Action{Op: ActUpsertLabel, Name: name, Label: desired.Labels[name]})
 	}
-	return acts, nil
+	// 作った直後は CodeQL の対象の言語が無い。コードが入った後の plan で差分になる
+	sec := desired.Security
+	sec.CodeQLDefaultSetup = nil
+	return append(acts, securityActions(sec)...), nil
 }
 
 func rulesetActions(desired *config.Settings, upserts, deletes []string) []Action {

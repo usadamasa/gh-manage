@@ -1,0 +1,3 @@
+security:
+  dependabot_alerts: true
+  codeql_default_setup: true

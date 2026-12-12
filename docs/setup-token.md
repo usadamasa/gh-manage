@@ -20,7 +20,7 @@ Repository permissions は次のとおり付ける。
 
 | Permission | Access | 使う場所 |
 | --- | --- | --- |
-| Administration | Read and write | リポジトリの作成 (`POST /user/repos`)、一般設定の PATCH、ruleset の作成と更新、Actions policy の読み取りと書き込み (GET も write を要する) |
+| Administration | Read and write | リポジトリの作成 (`POST /user/repos`)、一般設定の PATCH、ruleset の作成と更新、セキュリティ設定 (CodeQL の default setup を含む) の読み取りと書き込み、Actions policy の読み取りと書き込み (GET も write を要する) |
 | Metadata | Read-only | (自動で付く) |
 | Secrets | Read and write | Actions の secret |
 | Variables | Read and write | Actions の variable |

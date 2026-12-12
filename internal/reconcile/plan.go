@@ -59,8 +59,9 @@ func Plan(repo string, desired, live *config.Settings) RepoPlan {
 		p.add(Change{Op: OpCreate, Kind: "repository"})
 		return *p
 	}
-	p.planRepository(desired.Repository, live.Repository)
+	p.compareFields("repository", desired.Repository, live.Repository)
 	p.planTopics(desiredTopics(desired, live.Topics), live.Topics)
+	p.planSecurity(desired.Security, live.Security)
 	p.planRulesets(desired, live)
 	p.planActionsPolicies(desired, live)
 	p.planVariables(desired, live)
@@ -108,8 +109,19 @@ func (p *RepoPlan) undeclared(kind, section, name string, prune bool) {
 	p.Notices = append(p.Notices, fmt.Sprintf("%s %s は宣言されていない (prune.%s: false なので残す)", kind, name, section))
 }
 
-// planRepository compares only the fields declared (non-nil) in desired.
-func (p *RepoPlan) planRepository(desired, live config.Repository) {
+// planSecurity compares the declared security features.
+// 対象の言語が無いリポジトリで CodeQL を差分にすると、書き込めない変更が plan に残り続けるので notice にする。
+func (p *RepoPlan) planSecurity(desired, live config.Security) {
+	if desired.CodeQLDefaultSetup != nil && live.CodeQLDefaultSetup == nil {
+		desired.CodeQLDefaultSetup = nil
+		p.Notices = append(p.Notices, "security.codeql_default_setup は CodeQL の対象の言語が無いので比べない")
+	}
+	p.compareFields(KindSecurity, desired, live)
+}
+
+// compareFields compares only the fields declared (non-nil) in desired.
+// desired と live は同じ型で、フィールドがすべてポインタの struct にする。
+func (p *RepoPlan) compareFields(kind string, desired, live any) {
 	dv, lv := reflect.ValueOf(desired), reflect.ValueOf(live)
 	for i := range dv.NumField() {
 		d := dv.Field(i)
@@ -121,10 +133,15 @@ func (p *RepoPlan) planRepository(desired, live config.Repository) {
 			old = l.Elem().Interface()
 		}
 		if newValue := d.Elem().Interface(); old != newValue {
-			key, _, _ := strings.Cut(dv.Type().Field(i).Tag.Get("json"), ",")
-			p.add(Change{Op: OpUpdate, Kind: "repository", Key: key, Old: old, New: newValue})
+			p.add(Change{Op: OpUpdate, Kind: kind, Key: jsonKey(dv.Type().Field(i)), Old: old, New: newValue})
 		}
 	}
+}
+
+// jsonKey returns the JSON name of a struct field.
+func jsonKey(f reflect.StructField) string {
+	key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	return key
 }
 
 // desiredTopics returns the topics a repository should have: the declared ones plus the managed topic.

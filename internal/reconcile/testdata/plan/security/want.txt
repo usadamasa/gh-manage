@@ -1,0 +1,5 @@
+security:
+  ~ update security.secret_scanning: false -> true
+  ~ update security.secret_scanning_push_protection: null -> true
+  ~ update security.private_vulnerability_reporting: false -> true
+  ~ update security.codeql_default_setup: false -> true
