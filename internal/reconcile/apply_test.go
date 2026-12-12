@@ -52,6 +52,12 @@ func (f *fakeGitHub) run(t *testing.T, acts []Action) {
 			delete(f.live.ActionsPolicies, a.Name)
 		case ActUpsertLabel, ActDeleteLabel:
 			f.runLabel(a)
+		case ActUpdateSecurity:
+			b, _ := json.Marshal(a.Security)
+			f.calls = append(f.calls, "security "+string(b))
+			if err := json.Unmarshal(b, &f.live.Security); err != nil {
+				t.Fatal(err)
+			}
 		default:
 			f.runValue(a)
 		}
@@ -117,7 +123,7 @@ func TestApply_Converges(t *testing.T) {
 	cases := []string{
 		"repository", "rulesets", "prune", "topics", "create_repo", "no_change", "values",
 		"managed_topic", "managed_topic_declared", "create_managed", "labels", "labels_prune", "labels_undeclared",
-		"actions_policies", "actions_policies_prune",
+		"actions_policies", "actions_policies_prune", "security", "security_codeql_unavailable", "create_security",
 	}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -323,6 +329,50 @@ func TestActions_Labels(t *testing.T) {
 			w.run(t, actions(t, Plan("r", desired, tt.live), desired))
 			if !reflect.DeepEqual(w.calls, tt.want) {
 				t.Errorf("calls =\n%q\nwant\n%q", w.calls, tt.want)
+			}
+		})
+	}
+}
+
+func TestActions_Security(t *testing.T) {
+	desired := &config.Settings{Security: config.Security{
+		SecretScanning:     new(true),
+		DependabotAlerts:   new(true),
+		CodeQLDefaultSetup: new(true),
+	}}
+	tests := []struct {
+		name string
+		live *config.Settings
+		want []string
+	}{
+		{
+			name: "変わったキーだけを 1 回で書く",
+			live: &config.Settings{Security: config.Security{
+				SecretScanning: new(true), DependabotAlerts: new(false), CodeQLDefaultSetup: new(false),
+			}},
+			want: []string{`security {"dependabot_alerts":true,"codeql_default_setup":true}`},
+		},
+		{
+			name: "対象の言語が無ければ CodeQL は書かない",
+			live: &config.Settings{Security: config.Security{SecretScanning: new(false), DependabotAlerts: new(true)}},
+			want: []string{`security {"secret_scanning":true}`},
+		},
+		{
+			name: "差分が無ければ何も書かない",
+			live: &config.Settings{Security: desired.Security},
+		},
+		{
+			name: "新規リポジトリには言語がまだ無いので CodeQL 以外を入れる",
+			live: nil,
+			want: []string{"create", `security {"secret_scanning":true,"dependabot_alerts":true}`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := &fakeGitHub{live: tt.live}
+			w.run(t, actions(t, Plan("r", desired, tt.live), desired))
+			if !reflect.DeepEqual(w.calls, tt.want) {
+				t.Errorf("calls = %q, want %q", w.calls, tt.want)
 			}
 		})
 	}

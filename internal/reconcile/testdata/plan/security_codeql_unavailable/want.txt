@@ -1,0 +1,3 @@
+security_codeql_unavailable:
+  ~ update security.dependabot_alerts: false -> true
+  ! security.codeql_default_setup は CodeQL の対象の言語が無いので比べない

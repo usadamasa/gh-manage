@@ -1,0 +1,7 @@
+# secret_scanning_push_protection は読めなかった値。dependabot_security_updates は宣言していないので比べない
+security:
+  secret_scanning: false
+  private_vulnerability_reporting: false
+  dependabot_alerts: true
+  dependabot_security_updates: false
+  codeql_default_setup: false

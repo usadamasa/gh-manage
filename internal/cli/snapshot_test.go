@@ -47,6 +47,10 @@ func (f fakeAPI) addRepo(name, repoJSON string) {
 	f[p+"/actions/secrets?per_page=100"] = `{"secrets":[{"name":"TOKEN"}]}`
 	f[p+"/dependabot/secrets?per_page=100"] = `{"secrets":[]}`
 	f[p+"/labels?per_page=100"] = `[]`
+	f[p+"/private-vulnerability-reporting"] = `{"enabled":false}`
+	f[p+"/vulnerability-alerts"] = `{}`
+	f[p+"/automated-security-fixes"] = `{"enabled":true,"paused":false}`
+	f[p+"/code-scanning/default-setup"] = `{"state":"not-configured","languages":["go"]}`
 	f[p+"/actions/secrets/public-key"] = testPublicKey
 	f[p+"/dependabot/secrets/public-key"] = testPublicKey
 }
@@ -108,7 +112,19 @@ func TestSnapshotCmd_Repo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	want := "# yaml-language-server: $schema=../schema.json\nrepository:\n  visibility: public\n  has_wiki: false\nsecrets:\n  TOKEN:\n    from_env: TOKEN\n"
+	want := `# yaml-language-server: $schema=../schema.json
+repository:
+  visibility: public
+  has_wiki: false
+security:
+  private_vulnerability_reporting: false
+  dependabot_alerts: true
+  dependabot_security_updates: true
+  codeql_default_setup: false
+secrets:
+  TOKEN:
+    from_env: TOKEN
+`
 	if got := readOverlay(t, dir, "a"); got != want {
 		t.Errorf("a.yaml =\n%s\nwant\n%s", got, want)
 	}
@@ -145,14 +161,31 @@ func TestSnapshotCmd_All(t *testing.T) {
 
 func TestSnapshotCmd_Minimize(t *testing.T) {
 	dir := t.TempDir()
-	base := "repository:\n  visibility: public\n  has_wiki: true\nsecrets:\n  TOKEN:\n    from_env: TOKEN\n"
+	base := `repository:
+  visibility: public
+  has_wiki: true
+security:
+  private_vulnerability_reporting: true
+  dependabot_alerts: true
+  dependabot_security_updates: true
+  codeql_default_setup: false
+secrets:
+  TOKEN:
+    from_env: TOKEN
+`
 	if err := os.WriteFile(filepath.Join(dir, "base.yaml"), []byte(base), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := execSnapshot(t, dir, "--repo", "a", "--minimize"); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	if got, want := readOverlay(t, dir, "a"), "# yaml-language-server: $schema=../schema.json\nrepository:\n  has_wiki: false\n"; got != want {
+	want := `# yaml-language-server: $schema=../schema.json
+repository:
+  has_wiki: false
+security:
+  private_vulnerability_reporting: false
+`
+	if got := readOverlay(t, dir, "a"); got != want {
 		t.Errorf("a.yaml =\n%s\nwant\n%s", got, want)
 	}
 }

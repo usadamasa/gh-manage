@@ -1,0 +1,6 @@
+repository:
+  visibility: public
+security:
+  secret_scanning: true
+  dependabot_alerts: true
+  codeql_default_setup: true

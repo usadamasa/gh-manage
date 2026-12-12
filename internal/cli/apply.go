@@ -200,6 +200,8 @@ func (x executor) execute(ctx context.Context, repo string, a reconcile.Action) 
 		return c.UpsertLabel(ctx, owner, repo, a.Name, a.Label)
 	case reconcile.ActDeleteLabel:
 		return c.DeleteLabel(ctx, owner, repo, a.Name)
+	case reconcile.ActUpdateSecurity:
+		return c.UpdateSecurity(ctx, owner, repo, a.Security)
 	default:
 		return fmt.Errorf("unknown action %q", a.Op)
 	}

@@ -159,6 +159,27 @@ func TestSchema_AgreesWithGo(t *testing.T) {
 		{name: "actions_policy の rule の type 無し", base: "actions_policies:\n  p:\n    enforcement: active\n    rules:\n      - parameters: {}\n", wantSchemaErr: true, wantGoErr: true},
 		{name: "actions_policy の名前が空", base: "actions_policies:\n  \"\":\n    enforcement: active\n", wantSchemaErr: true, wantGoErr: true},
 		{name: "data の actions_policies", base: "data:\n  actions_policies: [legacy]\n"},
+		{name: "security", base: `security:
+  secret_scanning: true
+  secret_scanning_push_protection: true
+  private_vulnerability_reporting: true
+  dependabot_alerts: true
+  dependabot_security_updates: false
+  codeql_default_setup: null
+`},
+		{name: "security の null で削除", base: "security: null\n"},
+		{name: "security の未知のキー", base: `security:
+  advanced_security: true
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "security の値が bool でない", base: `security:
+  secret_scanning: enabled
+`, wantSchemaErr: true, wantGoErr: true},
+		// visibility は base と overlay を merge した結果で決まる
+		{name: "private の security", base: `repository:
+  visibility: private
+security:
+  secret_scanning: true
+`, wantGoErr: true},
 		{name: "data と actions_policies の両方に同じ名前", base: "actions_policies:\n  p:\n    enforcement: active\ndata:\n  actions_policies: [p]\n", wantGoErr: true},
 	}
 	sch := compileSchema(t)
@@ -207,6 +228,7 @@ func TestSchema_PropertiesMatchStructs(t *testing.T) {
 		{reflect.TypeFor[Prune](), "/definitions/prune"},
 		{reflect.TypeFor[Data](), "/definitions/data"},
 		{reflect.TypeFor[Repository](), "/definitions/repository"},
+		{reflect.TypeFor[Security](), "/definitions/security"},
 		{reflect.TypeFor[Ruleset](), "/definitions/ruleset"},
 		{reflect.TypeFor[BypassActor](), "/definitions/bypass_actor"},
 		{reflect.TypeFor[Conditions](), "/definitions/conditions"},

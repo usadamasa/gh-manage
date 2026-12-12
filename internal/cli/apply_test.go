@@ -160,6 +160,19 @@ func TestApplyCmd(t *testing.T) {
 			wantCalls: []string{`POST repos/o/a/actions/policies {"enforcement":"active","rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],"name":"prt"}`},
 		},
 		{
+			name: "security は違うキーだけを書く",
+			files: map[string]string{
+				"base.yaml": `security:
+  dependabot_alerts: true
+  codeql_default_setup: true
+`,
+				"repos/a.yaml": "{}\n",
+			},
+			args:      []string{"--yes"},
+			wantCalls: []string{`PATCH repos/o/a/code-scanning/default-setup {"state":"configured"}`},
+			wantOut:   "~ update security.codeql_default_setup: false -> true",
+		},
+		{
 			name: "prune.secrets なら宣言していない secret を消す",
 			files: map[string]string{
 				"base.yaml":    "prune:\n  secrets: true\n",

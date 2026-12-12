@@ -45,6 +45,7 @@ func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config
 	prefix := "repos/" + owner + "/" + name
 	steps := []func() error{
 		func() error { return c.readRepository(ctx, prefix, s) },
+		func() error { return c.readSecurity(ctx, prefix, s) },
 		func() error { return c.readRulesets(ctx, prefix, s) },
 		func() error { return c.readActionsPolicies(ctx, prefix, s) },
 		func() error { return c.readVariables(ctx, prefix, s) },
@@ -66,12 +67,15 @@ func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config
 func (c *Client) readRepository(ctx context.Context, prefix string, s *config.Settings) error {
 	var repo struct {
 		config.Repository
-		Topics []string `json:"topics"`
+		Topics              []string            `json:"topics"`
+		SecurityAndAnalysis securityAndAnalysis `json:"security_and_analysis"`
 	}
 	if err := c.getJSON(ctx, prefix, &repo); err != nil {
 		return err
 	}
 	s.Repository = repo.Repository
+	s.Security.SecretScanning = repo.SecurityAndAnalysis.SecretScanning.enabled()
+	s.Security.SecretScanningPushProtection = repo.SecurityAndAnalysis.SecretScanningPushProtection.enabled()
 	if len(repo.Topics) > 0 {
 		s.Topics = repo.Topics
 	}

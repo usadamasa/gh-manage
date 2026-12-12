@@ -172,6 +172,10 @@ func TestFetchSettings(t *testing.T) {
 				{"id":2,"name":"tagpr","color":"ededed","description":null,"default":false}]`,
 			header: map[string]string{"X-RateLimit-Remaining": "4990"},
 		},
+		"GET repos/o/r/private-vulnerability-reporting": {body: `{"enabled":true}`},
+		"GET repos/o/r/vulnerability-alerts":            {status: http.StatusNoContent},
+		"GET repos/o/r/automated-security-fixes":        {body: `{"enabled":true,"paused":false}`},
+		"GET repos/o/r/code-scanning/default-setup":     {body: `{"state":"configured","languages":["go"]}`},
 	})
 	got, err := c.FetchSettings(context.Background(), "o", "r")
 	if err != nil {
@@ -186,6 +190,12 @@ func TestFetchSettings(t *testing.T) {
 			DeleteBranchOnMerge: new(true),
 		},
 		Topics: []string{"go", "cli"},
+		Security: config.Security{
+			PrivateVulnerabilityReporting: new(true),
+			DependabotAlerts:              new(true),
+			DependabotSecurityUpdates:     new(true),
+			CodeQLDefaultSetup:            new(true),
+		},
 		Rulesets: map[string]config.Ruleset{
 			"main": {
 				Target:       "branch",
