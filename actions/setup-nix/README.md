@@ -31,11 +31,12 @@ steps:
 
 `nix-community/cache-nix-action` で `/nix/store` を GitHub Actions の cache に載せ、
 devShell の closure を毎 job 落とさないようにする。
-key は `nix-<runner.os>-<flake.lock と flake.nix のハッシュ>` で、どちらかが変わるまで同じ cache を使う。
-key が一致しないときは同じ OS の直近の cache を前方一致で戻し、足りない分だけ取得する。
+key は `nix-<runner.os>-<Nix のバージョン>-<flake.lock と flake.nix のハッシュ>` で、どれかが変わるまで同じ cache を使う。
+key が一致しないときは OS と Nix のバージョンが同じ直近の cache を前方一致で戻し、足りない分だけ取得する。
+Nix が上がった直後の run は cache が無く、main の run が保存し直すまで devShell を全部取得する。
 保存前の GC で store を 2 GiB までに抑え、devShell は GC root にして残す。
 
-`devshell` を `default` 以外にすると、key は `nix-devshell-<name>-<runner.os>-<ハッシュ>` になり、
+`devshell` を `default` 以外にすると、key は `nix-devshell-<name>-<runner.os>-<Nix のバージョン>-<ハッシュ>` になり、
 戻すときの前方一致もその devShell の key に限る。
 devShell ごとに store の中身が違うので、同じ key を使い回すと別の devShell の closure を保存・復元することになる。
 `nix-<runner.os>-` で始めないのは、`default` の前方一致に拾われないようにするため。
