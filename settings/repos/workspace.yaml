@@ -1,4 +1,5 @@
 # yaml-language-server: $schema=../schema.json
 repository:
   visibility: private
+security: null
 topics: [tier-1]
