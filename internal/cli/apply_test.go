@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"reflect"
@@ -31,6 +32,11 @@ func (r *recordingAPI) RoundTrip(req *http.Request) (*http.Response, error) {
 			r.calls = append(r.calls, "LEAKED "+string(body))
 		}
 		body = []byte("<sealed>")
+	}
+	// キーの順はクライアントの都合で変わるので並べ替えて記録する
+	var v any
+	if json.Unmarshal(body, &v) == nil {
+		body, _ = json.Marshal(v)
 	}
 	r.calls = append(r.calls, strings.TrimSpace(req.Method+" "+strings.TrimPrefix(req.URL.Path, "/")+" "+string(body)))
 	return &http.Response{
@@ -157,7 +163,7 @@ func TestApplyCmd(t *testing.T) {
 				"repos/a.yaml": "actions_policies:\n  prt:\n    enforcement: active\n    rules:\n      - type: restrict_action_events\n        parameters:\n          allowed_events: [pull_request_target]\n",
 			},
 			args:      []string{"--yes"},
-			wantCalls: []string{`POST repos/o/a/actions/policies {"enforcement":"active","rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],"name":"prt"}`},
+			wantCalls: []string{`POST repos/o/a/actions/policies {"enforcement":"active","name":"prt","rules":[{"parameters":{"allowed_events":["pull_request_target"]},"type":"restrict_action_events"}]}`},
 		},
 		{
 			name: "security は違うキーだけを書く",
