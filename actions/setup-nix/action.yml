@@ -15,8 +15,12 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # 3.25.0 が作る store の DB は cache-nix-action v7.0.2 が merge できない。
+    # https://github.com/nix-community/cache-nix-action/issues/372 が直ったバージョンに上げたら source-tag を外す
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@v23
+      with:
+        source-tag: v3.24.5
 
     # 保存は job の終わり (post step) に走るので、後の nix-develop が取った devShell も入る。
     # PR の ref に保存した cache は他の PR から読めないので、保存は default branch の run だけにする。
