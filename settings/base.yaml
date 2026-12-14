@@ -64,6 +64,11 @@ rulesets:
           required_approving_review_count: 0
           required_review_thread_resolution: false
           required_reviewers: []
+      # PR の作成と push のたびに Copilot のレビューを依頼する
+      - type: copilot_code_review
+        parameters:
+          review_draft_pull_requests: true
+          review_on_push: true
       - type: required_status_checks
         parameters:
           do_not_enforce_on_create: false

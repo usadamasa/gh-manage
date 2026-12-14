@@ -18,3 +18,7 @@ rulesets:
           required_approving_review_count: 0
           required_review_thread_resolution: false
           required_reviewers: []
+      - type: copilot_code_review
+        parameters:
+          review_draft_pull_requests: true
+          review_on_push: true
