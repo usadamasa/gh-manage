@@ -36,7 +36,19 @@ rulesets:
 secrets:
   GH_AUTOMATION_TOKEN:
     from_env: GH_AUTOMATION_TOKEN
+  # claude-review の認証。private では pull_request_target が既定で動くので actions_policies は要らない
+  CLAUDE_CODE_OAUTH_TOKEN:
+    from_env: CLAUDE_CODE_OAUTH_TOKEN
 labels:
+  claude-review:
+    color: "0e8a16"
+    description: "Claude にレビューさせる"
+  "risk: low":
+    color: "c2e0c6"
+    description: "人のレビュー不要"
+  "risk: high":
+    color: "d93f0b"
+    description: "人のレビューが要る"
   # gh-aw の workflow が付ける
   report:
     color: "ededed"
