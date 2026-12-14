@@ -20,7 +20,7 @@
 
 # テストと lint の設定
 (^|/)\.golangci\.ya?ml$
-(^|/)\.textlintrc
+(^|/)[^/]*\.textlintrc
 (^|/)\.shellcheckrc$
 (^|/)\.markdownlint
 (^|/)\.pre-commit-config\.ya?ml$
