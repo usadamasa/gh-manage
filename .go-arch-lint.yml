@@ -10,7 +10,7 @@ excludeFiles:
 #   entry   cmd/*, internal/cli  エントリポイントと cobra のコマンド定義
 #   domain  internal/config      設定の読み込みと base + overlay の合成
 #           internal/reconcile   plan / apply の差分計算
-#   infra   internal/github      GitHub API クライアント (go-gh はここだけが import する)
+#   infra   internal/github      GitHub API クライアント (go-github と go-gh はここだけが import する)
 #   shared  internal/version
 components:
   entry:
@@ -33,10 +33,10 @@ vendors:
     in: github.com/spf13/cobra
   yaml:
     in: go.yaml.in/yaml/v3
+  gogithub:
+    in: github.com/google/go-github/v93/github
   gogh:
-    in:
-      - github.com/cli/go-gh/v2/pkg/api
-      - github.com/cli/go-gh/v2/pkg/auth
+    in: github.com/cli/go-gh/v2/pkg/auth  # token の探索
   nacl:
     in: golang.org/x/crypto/nacl/box
 
@@ -60,5 +60,6 @@ deps:
     mayDependOn:
       - domain
     canUse:
+      - gogithub
       - gogh
       - nacl  # secret の封緘

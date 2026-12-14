@@ -3,150 +3,130 @@ package github
 import (
 	"context"
 	"errors"
-	"net/http"
 
-	"github.com/cli/go-gh/v2/pkg/api"
+	gogithub "github.com/google/go-github/v93/github"
 
 	"github.com/usadamasa/gh-manage/internal/config"
 )
 
-// featureStatus is an entry of security_and_analysis in the repository object.
-type featureStatus struct {
-	Status string `json:"status"`
-}
-
-func (f *featureStatus) enabled() *bool {
-	if f == nil {
+// featureEnabled reads a status of security_and_analysis. 空 (応答に無い) なら nil を返す。
+func featureEnabled(status string) *bool {
+	if status == "" {
 		return nil
 	}
-	return new(f.Status == "enabled")
+	return new(status == "enabled")
 }
 
-func newFeatureStatus(enabled *bool) *featureStatus {
-	switch {
-	case enabled == nil:
-		return nil
-	case *enabled:
-		return &featureStatus{Status: "enabled"}
-	default:
-		return &featureStatus{Status: "disabled"}
+func featureStatus(enabled bool) *string {
+	if enabled {
+		return new("enabled")
 	}
-}
-
-// securityAndAnalysis is the part of security_and_analysis that gh-manage manages. private では null が返る。
-type securityAndAnalysis struct {
-	SecretScanning               *featureStatus `json:"secret_scanning,omitempty"`
-	SecretScanningPushProtection *featureStatus `json:"secret_scanning_push_protection,omitempty"`
+	return new("disabled")
 }
 
 // readSecurity fills the security features that have their own endpoints. secret scanning は readRepository が入れる。
 // private では使えない設定の GET が 403 / 404 になるので読まない (権限不足の 403 と混ざらないようにする)。
-func (c *Client) readSecurity(ctx context.Context, prefix string, s *config.Settings) error {
-	var err error
-	if s.Security.DependabotAlerts, err = c.readDependabotAlerts(ctx, prefix); err != nil {
-		return err
+func (c *Client) readSecurity(ctx context.Context, owner, repo string, s *config.Settings) error {
+	alerts, _, err := c.api.Repositories.GetVulnerabilityAlerts(ctx, owner, repo)
+	if err != nil {
+		return wrap("get dependabot alerts", err)
 	}
-	if s.Security.DependabotSecurityUpdates, err = c.readEnabled(ctx, prefix+"/automated-security-fixes"); isNotFound(err) {
-		s.Security.DependabotSecurityUpdates = new(false)
-	} else if err != nil {
-		return err
+	s.Security.DependabotAlerts = &alerts
+	fixes, _, err := c.api.Repositories.GetAutomatedSecurityFixes(ctx, owner, repo)
+	if err != nil && !isNotFound(err) {
+		return wrap("get dependabot security updates", err)
 	}
+	// 404 は無効を表し、fixes は nil になる
+	s.Security.DependabotSecurityUpdates = new(fixes.GetEnabled())
 	if v := s.Repository.Visibility; v != nil && *v == "private" {
 		return nil
 	}
-	if s.Security.PrivateVulnerabilityReporting, err = c.readEnabled(ctx, prefix+"/private-vulnerability-reporting"); err != nil {
-		return err
-	}
-	s.Security.CodeQLDefaultSetup, err = c.readCodeQLDefaultSetup(ctx, prefix)
-	return err
-}
-
-// readDependabotAlerts reads the status code: 204 が有効、404 が無効。
-func (c *Client) readDependabotAlerts(ctx context.Context, prefix string) (*bool, error) {
-	path := prefix + "/vulnerability-alerts"
-	err := c.getPages(ctx, path, func([]byte) error { return nil })
-	if isNotFound(err) {
-		return new(false), nil
-	}
+	reporting, _, err := c.api.Repositories.IsPrivateReportingEnabled(ctx, owner, repo)
 	if err != nil {
-		return nil, err
+		return wrap("get private vulnerability reporting", err)
 	}
-	return new(true), nil
-}
-
-func (c *Client) readEnabled(ctx context.Context, path string) (*bool, error) {
-	var out struct {
-		Enabled bool `json:"enabled"`
-	}
-	if err := c.getJSON(ctx, path, &out); err != nil {
-		return nil, err
-	}
-	return &out.Enabled, nil
+	s.Security.PrivateVulnerabilityReporting = &reporting
+	s.Security.CodeQLDefaultSetup, err = c.readCodeQLDefaultSetup(ctx, owner, repo)
+	return err
 }
 
 // readCodeQLDefaultSetup returns nil when the repository has no language that CodeQL can analyze.
 // 未設定のときの languages は、有効にしたら対象になる言語を表す。
-func (c *Client) readCodeQLDefaultSetup(ctx context.Context, prefix string) (*bool, error) {
-	var out struct {
-		State     string   `json:"state"`
-		Languages []string `json:"languages"`
+func (c *Client) readCodeQLDefaultSetup(ctx context.Context, owner, repo string) (*bool, error) {
+	setup, _, err := c.api.CodeScanning.GetDefaultSetupConfiguration(ctx, owner, repo)
+	if err != nil {
+		return nil, wrap("get codeql default setup", err)
 	}
-	if err := c.getJSON(ctx, prefix+"/code-scanning/default-setup", &out); err != nil {
-		return nil, err
-	}
-	configured := out.State == "configured"
-	if !configured && len(out.Languages) == 0 {
+	configured := setup.GetState() == "configured"
+	if !configured && len(setup.Languages) == 0 {
 		return nil, nil //nolint:nilnil // nil は「このリポジトリでは使えない」を表す値
 	}
 	return &configured, nil
-}
-
-func isNotFound(err error) bool {
-	var httpErr *api.HTTPError
-	return errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound
 }
 
 // UpdateSecurity writes the non-nil fields of sec.
 // security updates は alerts が有効なことを前提にするので後に書く。
 // CodeQL は検証の workflow が走って失敗しうるので、ほかの設定を書き終えてから最後に書く。
 func (c *Client) UpdateSecurity(ctx context.Context, owner, repo string, sec config.Security) error {
-	prefix := "repos/" + owner + "/" + repo
-	if err := c.toggle(ctx, prefix+"/vulnerability-alerts", sec.DependabotAlerts); err != nil {
+	repos := c.api.Repositories
+	if err := toggle(ctx, owner, repo, sec.DependabotAlerts, repos.EnableVulnerabilityAlerts, repos.DisableVulnerabilityAlerts); err != nil {
+		return wrap("update dependabot alerts", err)
+	}
+	if err := toggle(ctx, owner, repo, sec.DependabotSecurityUpdates, repos.EnableAutomatedSecurityFixes, repos.DisableAutomatedSecurityFixes); err != nil {
+		return wrap("update dependabot security updates", err)
+	}
+	if err := c.updateSecretScanning(ctx, owner, repo, sec); err != nil {
 		return err
 	}
-	if err := c.toggle(ctx, prefix+"/automated-security-fixes", sec.DependabotSecurityUpdates); err != nil {
-		return err
+	if err := toggle(ctx, owner, repo, sec.PrivateVulnerabilityReporting, repos.EnablePrivateReporting, repos.DisablePrivateReporting); err != nil {
+		return wrap("update private vulnerability reporting", err)
 	}
-	if sec.SecretScanning != nil || sec.SecretScanningPushProtection != nil {
-		fields := map[string]any{"security_and_analysis": securityAndAnalysis{
-			SecretScanning:               newFeatureStatus(sec.SecretScanning),
-			SecretScanningPushProtection: newFeatureStatus(sec.SecretScanningPushProtection),
-		}}
-		if err := c.UpdateRepository(ctx, owner, repo, fields); err != nil {
-			return err
-		}
-	}
-	if err := c.toggle(ctx, prefix+"/private-vulnerability-reporting", sec.PrivateVulnerabilityReporting); err != nil {
-		return err
-	}
-	if sec.CodeQLDefaultSetup == nil {
-		return nil
-	}
-	state := "not-configured"
-	if *sec.CodeQLDefaultSetup {
-		state = "configured"
-	}
-	return c.send(ctx, http.MethodPatch, prefix+"/code-scanning/default-setup", map[string]string{"state": state})
+	return c.updateCodeQLDefaultSetup(ctx, owner, repo, sec.CodeQLDefaultSetup)
 }
 
-// toggle enables the feature at path with PUT or disables it with DELETE. nil なら何もしない。
-func (c *Client) toggle(ctx context.Context, path string, enabled *bool) error {
+func (c *Client) updateSecretScanning(ctx context.Context, owner, repo string, sec config.Security) error {
+	if sec.SecretScanning == nil && sec.SecretScanningPushProtection == nil {
+		return nil
+	}
+	var body gogithub.SecurityAndAnalysis
+	if v := sec.SecretScanning; v != nil {
+		body.SecretScanning = &gogithub.SecretScanning{Status: featureStatus(*v)}
+	}
+	if v := sec.SecretScanningPushProtection; v != nil {
+		body.SecretScanningPushProtection = &gogithub.SecretScanningPushProtection{Status: featureStatus(*v)}
+	}
+	_, _, err := c.api.Repositories.Edit(ctx, owner, repo, &gogithub.Repository{SecurityAndAnalysis: &body})
+	return wrap("update secret scanning", err)
+}
+
+func (c *Client) updateCodeQLDefaultSetup(ctx context.Context, owner, repo string, enabled *bool) error {
 	if enabled == nil {
 		return nil
 	}
-	method := http.MethodDelete
+	state := "not-configured"
 	if *enabled {
-		method = http.MethodPut
+		state = "configured"
 	}
-	return c.send(ctx, method, path, nil)
+	_, _, err := c.api.CodeScanning.UpdateDefaultSetupConfiguration(ctx, owner, repo, &gogithub.UpdateDefaultSetupConfigurationOptions{State: state})
+	// go-github は 202 (受け付けて非同期に処理する) もエラーで返す
+	if _, accepted := errors.AsType[*gogithub.AcceptedError](err); accepted {
+		return nil
+	}
+	return wrap("update codeql default setup", err)
+}
+
+// toggleFunc enables or disables one feature of owner/repo.
+type toggleFunc func(ctx context.Context, owner, repo string) (*gogithub.Response, error)
+
+// toggle calls enable or disable. enabled が nil なら何もしない。
+func toggle(ctx context.Context, owner, repo string, enabled *bool, enable, disable toggleFunc) error {
+	if enabled == nil {
+		return nil
+	}
+	f := disable
+	if *enabled {
+		f = enable
+	}
+	_, err := f(ctx, owner, repo)
+	return err
 }

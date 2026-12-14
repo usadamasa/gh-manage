@@ -2,7 +2,9 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -11,7 +13,7 @@ import (
 	"github.com/usadamasa/gh-manage/internal/config"
 )
 
-// fakeResponse is a canned response for one "METHOD path?query" key.
+// fakeResponse is a canned response for one "METHOD path?query" key. query はキーの順に並べる。
 type fakeResponse struct {
 	status int
 	body   string
@@ -23,8 +25,21 @@ type fakeResponse struct {
 type fakeTransport struct {
 	responses map[string]fakeResponse
 	requests  []*http.Request
-	// calls records "METHOD path body" of every request other than GET.
+	// calls records "METHOD path body" of every request other than GET. body はキーを並べ替えた JSON。
 	calls []string
+}
+
+// sortKeys re-encodes a JSON body with sorted keys. JSON でなければそのまま返す。
+func sortKeys(body []byte) string {
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return string(body)
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return string(body)
+	}
+	return string(b)
 }
 
 func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -34,11 +49,11 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if req.Body != nil {
 			body, _ = io.ReadAll(req.Body)
 		}
-		f.calls = append(f.calls, strings.TrimSpace(req.Method+" "+strings.TrimPrefix(req.URL.Path, "/")+" "+string(body)))
+		f.calls = append(f.calls, strings.TrimSpace(req.Method+" "+strings.TrimPrefix(req.URL.Path, "/")+" "+sortKeys(body)))
 	}
 	key := req.Method + " " + strings.TrimPrefix(req.URL.Path, "/")
 	if req.URL.RawQuery != "" {
-		key += "?" + req.URL.RawQuery
+		key += "?" + req.URL.Query().Encode()
 	}
 	r, ok := f.responses[key]
 	if !ok {
@@ -72,13 +87,13 @@ func newTestClient(t *testing.T, responses map[string]fakeResponse) (*Client, *f
 
 func TestNew_Token(t *testing.T) {
 	tests := []struct {
-		name  string
-		opt   string
-		env   string
-		wantH string
+		name string
+		opt  string
+		env  string
+		want string
 	}{
-		{name: "Options.Token を使う", opt: "opt-token", env: "env-token", wantH: "token opt-token"},
-		{name: "無ければ GH_TOKEN を使う", opt: "", env: "env-token", wantH: "token env-token"},
+		{name: "Options.Token を使う", opt: "opt-token", env: "env-token", want: "opt-token"},
+		{name: "無ければ GH_TOKEN を使う", opt: "", env: "env-token", want: "env-token"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,8 +106,9 @@ func TestNew_Token(t *testing.T) {
 			if _, err := c.CurrentUser(context.Background()); err != nil {
 				t.Fatalf("CurrentUser() error = %v", err)
 			}
-			if got := ft.requests[0].Header.Get("Authorization"); got != tt.wantH {
-				t.Errorf("Authorization = %q, want %q", got, tt.wantH)
+			// scheme は token と Bearer のどちらでも GitHub が受け付ける
+			if _, got, _ := strings.Cut(ft.requests[0].Header.Get("Authorization"), " "); got != tt.want {
+				t.Errorf("token in Authorization = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -115,7 +131,7 @@ func TestListOwnedRepos_Paginates(t *testing.T) {
 			body:   `[{"name":"a","archived":false,"fork":false},{"name":"b","archived":true,"fork":false}]`,
 			header: map[string]string{"Link": `<https://api.github.com/user/repos?affiliation=owner&per_page=100&page=2>; rel="next", <https://api.github.com/user/repos?affiliation=owner&per_page=100&page=2>; rel="last"`},
 		},
-		"GET user/repos?affiliation=owner&per_page=100&page=2": {
+		"GET user/repos?affiliation=owner&page=2&per_page=100": {
 			body: `[{"name":"c","archived":false,"fork":true}]`,
 		},
 	})
@@ -235,6 +251,91 @@ func TestFetchSettings(t *testing.T) {
 	}
 	if got := c.RateLimitRemaining(); got != "4990" {
 		t.Errorf("RateLimitRemaining() = %q, want 4990", got)
+	}
+}
+
+// nextPage is the header of a list response that has page 2.
+func nextPage(path string) map[string]string {
+	return map[string]string{"Link": `<https://api.github.com/` + path + `&page=2>; rel="next"`}
+}
+
+// TestFetchSettings_Paginates checks that every list is read to its last page.
+func TestFetchSettings_Paginates(t *testing.T) {
+	responses := map[string]fakeResponse{
+		"GET repos/o/r":                          {body: `{"visibility":"private"}`},
+		"GET repos/o/r/vulnerability-alerts":     {status: http.StatusNoContent},
+		"GET repos/o/r/automated-security-fixes": {body: `{"enabled":true}`},
+		"GET repos/o/r/rulesets/1":               {body: `{"target":"branch","enforcement":"active"}`},
+		"GET repos/o/r/rulesets/2":               {body: `{"target":"tag","enforcement":"active"}`},
+		"GET repos/o/r/actions/policies/1":       {body: `{"enforcement":"active"}`},
+		"GET repos/o/r/actions/policies/2":       {body: `{"enforcement":"disabled"}`},
+	}
+	for _, l := range []struct{ path, perPage, page1, page2 string }{
+		{"rulesets", "100", `[{"id":1,"name":"a","source_type":"Repository"}]`, `[{"id":2,"name":"b","source_type":"Repository"}]`},
+		{"actions/policies", "100", `{"policies":[{"id":1,"name":"a","source_type":"Repository"}]}`, `{"policies":[{"id":2,"name":"b","source_type":"Repository"}]}`},
+		{"actions/variables", "30", `{"variables":[{"name":"A","value":"1"}]}`, `{"variables":[{"name":"B","value":"2"}]}`},
+		{"actions/secrets", "100", `{"secrets":[{"name":"A"}]}`, `{"secrets":[{"name":"B"}]}`},
+		{"dependabot/secrets", "100", `{"secrets":[{"name":"A"}]}`, `{"secrets":[{"name":"B"}]}`},
+		{"labels", "100", `[{"name":"a","color":"000000"}]`, `[{"name":"b","color":"ffffff"}]`},
+	} {
+		path := "repos/o/r/" + l.path
+		responses["GET "+path+"?per_page="+l.perPage] = fakeResponse{body: l.page1, header: nextPage(path + "?per_page=" + l.perPage)}
+		responses["GET "+path+"?page=2&per_page="+l.perPage] = fakeResponse{body: l.page2}
+	}
+	c, _ := newTestClient(t, responses)
+	got, err := c.FetchSettings(context.Background(), "o", "r")
+	if err != nil {
+		t.Fatalf("FetchSettings() error = %v", err)
+	}
+	want := &config.Settings{
+		Repository:        config.Repository{Visibility: new("private")},
+		Security:          config.Security{DependabotAlerts: new(true), DependabotSecurityUpdates: new(true)},
+		Rulesets:          map[string]config.Ruleset{"a": {Target: "branch", Enforcement: "active"}, "b": {Target: "tag", Enforcement: "active"}},
+		ActionsPolicies:   map[string]config.ActionsPolicy{"a": {Enforcement: "active"}, "b": {Enforcement: "disabled"}},
+		Variables:         config.Variables{"A": {Value: "1"}, "B": {Value: "2"}},
+		Secrets:           config.Secrets{"A": {FromEnv: "A"}, "B": {FromEnv: "B"}},
+		DependabotSecrets: config.Secrets{"A": {FromEnv: "A"}, "B": {FromEnv: "B"}},
+		Labels:            map[string]config.Label{"a": {Color: "000000"}, "b": {Color: "ffffff"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("FetchSettings() =\n%#v\nwant\n%#v", got, want)
+	}
+}
+
+// TestFetchSettings_KeepsRules checks that rules come back as the API returned them:
+// the order, a type and a key that no client library knows, an empty list and null.
+func TestFetchSettings_KeepsRules(t *testing.T) {
+	rules := `[
+		{"type":"pull_request","parameters":{"brand_new_key":true,"required_reviewers":[]}},
+		{"type":"brand_new_rule","parameters":{"level":"high"}},
+		{"type":"code_coverage","parameters":{"max_coverage_drop":null}},
+		{"type":"deletion"}]`
+	responses := emptyRepo()
+	maps.Copy(responses, map[string]fakeResponse{
+		"GET repos/o/r":                               {body: `{"visibility":"private"}`},
+		"GET repos/o/r/vulnerability-alerts":          {status: http.StatusNoContent},
+		"GET repos/o/r/automated-security-fixes":      {body: `{"enabled":true}`},
+		"GET repos/o/r/rulesets?per_page=100":         {body: `[{"id":1,"name":"main","source_type":"Repository"}]`},
+		"GET repos/o/r/rulesets/1":                    {body: `{"target":"branch","enforcement":"active","rules":` + rules + `}`},
+		"GET repos/o/r/actions/policies?per_page=100": {body: `{"policies":[{"id":2,"name":"p","source_type":"Repository"}]}`},
+		"GET repos/o/r/actions/policies/2":            {body: `{"enforcement":"active","rules":` + rules + `}`},
+	})
+	c, _ := newTestClient(t, responses)
+	got, err := c.FetchSettings(context.Background(), "o", "r")
+	if err != nil {
+		t.Fatalf("FetchSettings() error = %v", err)
+	}
+	want := []config.Rule{
+		{Type: "pull_request", Parameters: map[string]any{"brand_new_key": true, "required_reviewers": []any{}}},
+		{Type: "brand_new_rule", Parameters: map[string]any{"level": "high"}},
+		{Type: "code_coverage", Parameters: map[string]any{"max_coverage_drop": nil}},
+		{Type: "deletion"},
+	}
+	if got := got.Rulesets["main"].Rules; !reflect.DeepEqual(got, want) {
+		t.Errorf("ruleset rules =\n%#v\nwant\n%#v", got, want)
+	}
+	if got := got.ActionsPolicies["p"].Rules; !reflect.DeepEqual(got, want) {
+		t.Errorf("actions policy rules =\n%#v\nwant\n%#v", got, want)
 	}
 }
 

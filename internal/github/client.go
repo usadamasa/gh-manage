@@ -1,18 +1,18 @@
 // Package github is the only place that talks to the GitHub REST API.
+//
+// 呼び出しは go-github のメソッドを使う。rules と repository の読み書きだけは、go-github の型が知らないキーを
+// 落とすので、config の型のまま Client.do で送受信する。
 package github
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"regexp"
 	"sync"
 
-	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/auth"
+	gogithub "github.com/google/go-github/v93/github"
 )
 
 const host = "github.com"
@@ -27,7 +27,7 @@ type Options struct {
 
 // Client reads and writes repository settings through the REST API.
 type Client struct {
-	rest *api.RESTClient
+	api  *gogithub.Client
 	rate *rateTransport
 }
 
@@ -45,16 +45,11 @@ func New(opts Options) (*Client, error) {
 		base = http.DefaultTransport
 	}
 	rate := &rateTransport{base: base}
-	rest, err := api.NewRESTClient(api.ClientOptions{
-		Host:         host,
-		AuthToken:    token,
-		Transport:    rate,
-		LogIgnoreEnv: true,
-	})
+	api, err := gogithub.NewClient(gogithub.WithAuthToken(token), gogithub.WithTransport(rate))
 	if err != nil {
 		return nil, fmt.Errorf("create REST client: %w", err)
 	}
-	return &Client{rest: rest, rate: rate}, nil
+	return &Client{api: api, rate: rate}, nil
 }
 
 // RateLimitRemaining returns X-RateLimit-Remaining of the last response, or "" before any request.
@@ -88,50 +83,31 @@ func (t *rateTransport) get() string {
 	return t.remaining
 }
 
-// getJSON decodes the response of GET path into out.
-func (c *Client) getJSON(ctx context.Context, path string, out any) error {
-	if err := c.rest.DoWithContext(ctx, http.MethodGet, path, nil, out); err != nil {
-		return fmt.Errorf("GET %s: %w", path, err)
+// do sends body as JSON (nil means no body) and decodes the response into out (nil means ignore it).
+func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	req, err := c.api.NewRequest(ctx, method, path, body)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", method, path, err)
+	}
+	if _, err := c.api.Do(req, out); err != nil {
+		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	return nil
 }
 
-var nextLinkPattern = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
-
-// getPages calls page with the body of GET path and of every following page (Link: rel="next").
-func (c *Client) getPages(ctx context.Context, path string, page func(body []byte) error) error {
-	next := path
-	for next != "" {
-		resp, err := c.rest.RequestWithContext(ctx, http.MethodGet, next, nil)
-		if err != nil {
-			return fmt.Errorf("GET %s: %w", next, err)
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			return fmt.Errorf("GET %s: read body: %w", next, err)
-		}
-		if err := page(body); err != nil {
-			return fmt.Errorf("GET %s: %w", next, err)
-		}
-		next = ""
-		if m := nextLinkPattern.FindStringSubmatch(resp.Header.Get("Link")); m != nil {
-			next = m[1]
-		}
-	}
-	return nil
-}
-
-// getList collects every element of a paginated JSON array.
-func getList[T any](ctx context.Context, c *Client, path string) ([]T, error) {
-	var all []T
-	err := c.getPages(ctx, path, func(body []byte) error {
-		var items []T
-		if err := json.Unmarshal(body, &items); err != nil {
-			return fmt.Errorf("decode: %w", err)
-		}
-		all = append(all, items...)
+// wrap names the operation that failed. err が nil なら nil を返す。
+func wrap(op string, err error) error {
+	if err == nil {
 		return nil
-	})
-	return all, err
+	}
+	return fmt.Errorf("%s: %w", op, err)
+}
+
+func isNotFound(err error) bool {
+	var respErr *gogithub.ErrorResponse
+	return errors.As(err, &respErr) && respErr.Response.StatusCode == http.StatusNotFound
+}
+
+func repoPath(owner, repo string) string {
+	return "repos/" + owner + "/" + repo
 }

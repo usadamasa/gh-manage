@@ -2,59 +2,65 @@ package github
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
+
+	gogithub "github.com/google/go-github/v93/github"
 
 	"github.com/usadamasa/gh-manage/internal/config"
 )
 
+// maxPerPage is the page size of every list except variables.
+const maxPerPage = 100
+
 // Repo is an entry of the owner's repository list.
 type Repo struct {
-	Name     string `json:"name"`
-	Archived bool   `json:"archived"`
-	Fork     bool   `json:"fork"`
-}
-
-// rulesetSummary is an entry of GET /repos/{owner}/{repo}/rulesets.
-type rulesetSummary struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	SourceType string `json:"source_type"`
+	Name     string
+	Archived bool
+	Fork     bool
 }
 
 // CurrentUser returns the login of the token's owner.
 func (c *Client) CurrentUser(ctx context.Context) (string, error) {
-	var u struct {
-		Login string `json:"login"`
+	u, _, err := c.api.Users.Get(ctx, "")
+	if err != nil {
+		return "", wrap("get user", err)
 	}
-	if err := c.getJSON(ctx, "user", &u); err != nil {
-		return "", err
-	}
-	return u.Login, nil
+	return u.GetLogin(), nil
 }
 
 // ListOwnedRepos lists every repository the token's owner owns, archived and forks included.
 func (c *Client) ListOwnedRepos(ctx context.Context) ([]Repo, error) {
-	return getList[Repo](ctx, c, "user/repos?affiliation=owner&per_page=100")
+	opts := &gogithub.RepositoryListByAuthenticatedUserOptions{
+		Affiliation: "owner",
+		ListOptions: gogithub.ListOptions{PerPage: maxPerPage},
+	}
+	var out []Repo
+	for r, err := range c.api.Repositories.ListByAuthenticatedUserIter(ctx, opts) {
+		if err != nil {
+			return nil, wrap("list repositories", err)
+		}
+		out = append(out, Repo{Name: r.GetName(), Archived: r.GetArchived(), Fork: r.GetFork()})
+	}
+	return out, nil
 }
 
 // FetchSettings reads the live settings of owner/name in the shape of config.Settings.
 // secret は値を読めないので名前だけ返し、from_env には同じ名前を入れる。
 func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config.Settings, error) {
 	s := &config.Settings{}
-	prefix := "repos/" + owner + "/" + name
 	steps := []func() error{
-		func() error { return c.readRepository(ctx, prefix, s) },
-		func() error { return c.readSecurity(ctx, prefix, s) },
-		func() error { return c.readRulesets(ctx, prefix, s) },
-		func() error { return c.readActionsPolicies(ctx, prefix, s) },
-		func() error { return c.readVariables(ctx, prefix, s) },
-		func() (err error) { s.Secrets, err = c.readSecretNames(ctx, prefix+"/actions/secrets"); return err },
+		func() error { return c.readRepository(ctx, owner, name, s) },
+		func() error { return c.readSecurity(ctx, owner, name, s) },
+		func() error { return c.readRulesets(ctx, owner, name, s) },
+		func() error { return c.readActionsPolicies(ctx, owner, name, s) },
+		func() error { return c.readVariables(ctx, owner, name, s) },
+		func() (err error) { s.Secrets, err = c.readSecretNames(ctx, owner, name, SecretsActions); return err },
 		func() (err error) {
-			s.DependabotSecrets, err = c.readSecretNames(ctx, prefix+"/dependabot/secrets")
+			s.DependabotSecrets, err = c.readSecretNames(ctx, owner, name, SecretsDependabot)
 			return err
 		},
-		func() error { return c.readLabels(ctx, prefix, s) },
+		func() error { return c.readLabels(ctx, owner, name, s) },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -64,153 +70,137 @@ func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config
 	return s, nil
 }
 
-func (c *Client) readRepository(ctx context.Context, prefix string, s *config.Settings) error {
+func (c *Client) readRepository(ctx context.Context, owner, name string, s *config.Settings) error {
 	var repo struct {
 		config.Repository
-		Topics              []string            `json:"topics"`
-		SecurityAndAnalysis securityAndAnalysis `json:"security_and_analysis"`
+		Topics []string `json:"topics"`
+		// private では null が返る
+		SecurityAndAnalysis *gogithub.SecurityAndAnalysis `json:"security_and_analysis"`
 	}
-	if err := c.getJSON(ctx, prefix, &repo); err != nil {
+	if err := c.do(ctx, http.MethodGet, repoPath(owner, name), nil, &repo); err != nil {
 		return err
 	}
 	s.Repository = repo.Repository
-	s.Security.SecretScanning = repo.SecurityAndAnalysis.SecretScanning.enabled()
-	s.Security.SecretScanningPushProtection = repo.SecurityAndAnalysis.SecretScanningPushProtection.enabled()
+	s.Security.SecretScanning = featureEnabled(repo.SecurityAndAnalysis.GetSecretScanning().GetStatus())
+	s.Security.SecretScanningPushProtection = featureEnabled(repo.SecurityAndAnalysis.GetSecretScanningPushProtection().GetStatus())
 	if len(repo.Topics) > 0 {
 		s.Topics = repo.Topics
 	}
 	return nil
 }
 
-func (c *Client) readRulesets(ctx context.Context, prefix string, s *config.Settings) error {
-	list, err := getList[rulesetSummary](ctx, c, prefix+"/rulesets?per_page=100")
+func (c *Client) readRulesets(ctx context.Context, owner, repo string, s *config.Settings) error {
+	ids, err := c.rulesetIDs(ctx, owner, repo)
 	if err != nil {
 		return err
 	}
-	for _, rs := range list {
-		// organization などの上位から継承した ruleset はこのリポジトリでは管理しない
-		if rs.SourceType != "Repository" {
-			continue
-		}
-		var detail config.Ruleset
-		if err := c.getJSON(ctx, fmt.Sprintf("%s/rulesets/%d", prefix, rs.ID), &detail); err != nil {
-			return err
-		}
-		if s.Rulesets == nil {
-			s.Rulesets = map[string]config.Ruleset{}
-		}
-		s.Rulesets[rs.Name] = detail
+	s.Rulesets, err = readDetails[config.Ruleset](ctx, c, rulesetsPath(owner, repo), ids)
+	return err
+}
+
+func (c *Client) readActionsPolicies(ctx context.Context, owner, repo string, s *config.Settings) error {
+	ids, err := c.actionsPolicyIDs(ctx, owner, repo)
+	if err != nil {
+		return err
 	}
-	return nil
+	s.ActionsPolicies, err = readDetails[config.ActionsPolicy](ctx, c, actionsPoliciesPath(owner, repo), ids)
+	return err
 }
 
-// actionsPolicyEntry is an entry of GET /repos/{owner}/{repo}/actions/policies.
-// 一覧は conditions と rules を返さないので、中身は readActionsPolicies が個別の GET で読む。
-type actionsPolicyEntry struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	SourceType string `json:"source_type"`
+// readDetails GETs path/<id> for every name in ids. 一覧は conditions と rules を返さない。
+func readDetails[T any](ctx context.Context, c *Client, path string, ids map[string]int64) (map[string]T, error) {
+	var out map[string]T
+	for name, id := range ids {
+		var detail T
+		if err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/%d", path, id), nil, &detail); err != nil {
+			return nil, err
+		}
+		if out == nil {
+			out = map[string]T{}
+		}
+		out[name] = detail
+	}
+	return out, nil
 }
 
-// listActionsPolicies lists the policies defined on the repository itself (上位から継承したものは除く)。
-func (c *Client) listActionsPolicies(ctx context.Context, prefix string) ([]actionsPolicyEntry, error) {
-	var out []actionsPolicyEntry
-	err := c.getPages(ctx, prefix+"/actions/policies?per_page=100", func(body []byte) error {
-		var page struct {
-			Policies []actionsPolicyEntry `json:"policies"`
+// rulesetIDs maps the names of the repository's own rulesets to their ids.
+// organization などの上位から継承した ruleset はこのリポジトリでは管理しない。
+func (c *Client) rulesetIDs(ctx context.Context, owner, repo string) (map[string]int64, error) {
+	ids := map[string]int64{}
+	opts := &gogithub.RepositoryListRulesetsOptions{ListOptions: gogithub.ListOptions{PerPage: maxPerPage}}
+	for {
+		list, resp, err := c.api.Repositories.GetAllRulesets(ctx, owner, repo, opts)
+		if err != nil {
+			return nil, wrap("list rulesets", err)
 		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			return fmt.Errorf("decode: %w", err)
-		}
-		for _, p := range page.Policies {
-			if p.SourceType == "Repository" {
-				out = append(out, p)
+		for _, rs := range list {
+			if t := rs.SourceType; t != nil && *t == gogithub.RulesetSourceTypeRepository {
+				ids[rs.Name] = rs.GetID()
 			}
 		}
-		return nil
-	})
-	return out, err
+		if resp.NextPage == 0 {
+			return ids, nil
+		}
+		opts.Page = resp.NextPage
+	}
 }
 
-func (c *Client) readActionsPolicies(ctx context.Context, prefix string, s *config.Settings) error {
-	list, err := c.listActionsPolicies(ctx, prefix)
-	if err != nil {
-		return err
-	}
-	for _, p := range list {
-		var detail config.ActionsPolicy
-		if err := c.getJSON(ctx, fmt.Sprintf("%s/actions/policies/%d", prefix, p.ID), &detail); err != nil {
-			return err
+// actionsPolicyIDs maps the names of the policies defined on the repository itself to their ids (上位から継承したものは除く)。
+func (c *Client) actionsPolicyIDs(ctx context.Context, owner, repo string) (map[string]int64, error) {
+	ids := map[string]int64{}
+	opts := &gogithub.ActionsPolicyListOptions{ListOptions: gogithub.ListOptions{PerPage: maxPerPage}}
+	for p, err := range c.api.Actions.ListRepositoryPoliciesIter(ctx, owner, repo, opts) {
+		if err != nil {
+			return nil, wrap("list actions policies", err)
 		}
-		if s.ActionsPolicies == nil {
-			s.ActionsPolicies = map[string]config.ActionsPolicy{}
+		if p.SourceType == gogithub.RulesetSourceTypeRepository {
+			ids[p.Name] = p.ID
 		}
-		s.ActionsPolicies[p.Name] = detail
 	}
-	return nil
+	return ids, nil
 }
 
-func (c *Client) readVariables(ctx context.Context, prefix string, s *config.Settings) error {
+func (c *Client) readVariables(ctx context.Context, owner, repo string, s *config.Settings) error {
 	// variables の per_page の上限は 30
-	return c.getPages(ctx, prefix+"/actions/variables?per_page=30", func(body []byte) error {
-		var page struct {
-			Variables []struct {
-				Name  string `json:"name"`
-				Value string `json:"value"`
-			} `json:"variables"`
+	for v, err := range c.api.Actions.ListRepoVariablesIter(ctx, owner, repo, &gogithub.ListOptions{PerPage: 30}) {
+		if err != nil {
+			return wrap("list variables", err)
 		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			return fmt.Errorf("decode: %w", err)
+		if s.Variables == nil {
+			s.Variables = config.Variables{}
 		}
-		for _, v := range page.Variables {
-			if s.Variables == nil {
-				s.Variables = config.Variables{}
-			}
-			s.Variables[v.Name] = config.Variable{Value: v.Value}
-		}
-		return nil
-	})
+		s.Variables[v.Name] = config.Variable{Value: v.Value}
+	}
+	return nil
 }
 
-func (c *Client) readLabels(ctx context.Context, prefix string, s *config.Settings) error {
-	list, err := getList[labelEntry](ctx, c, prefix+"/labels?per_page=100")
-	if err != nil {
-		return err
-	}
-	for _, l := range list {
+func (c *Client) readLabels(ctx context.Context, owner, repo string, s *config.Settings) error {
+	for l, err := range c.api.Issues.ListLabelsIter(ctx, owner, repo, &gogithub.ListOptions{PerPage: maxPerPage}) {
+		if err != nil {
+			return wrap("list labels", err)
+		}
 		if s.Labels == nil {
 			s.Labels = map[string]config.Label{}
 		}
-		s.Labels[l.Name] = config.Label{Color: l.Color, Description: l.Description}
+		s.Labels[l.Name] = config.Label{Color: l.Color, Description: l.GetDescription()}
 	}
 	return nil
 }
 
-// labelEntry is an entry of GET /repos/{owner}/{repo}/labels. description は null で返ることがある。
-type labelEntry struct {
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	Description string `json:"description"`
-}
-
-func (c *Client) readSecretNames(ctx context.Context, path string) (config.Secrets, error) {
+func (c *Client) readSecretNames(ctx context.Context, owner, repo string, store SecretStore) (config.Secrets, error) {
+	api, err := c.secrets(store)
+	if err != nil {
+		return nil, err
+	}
 	var out config.Secrets
-	err := c.getPages(ctx, path+"?per_page=100", func(body []byte) error {
-		var page struct {
-			Secrets []struct {
-				Name string `json:"name"`
-			} `json:"secrets"`
+	for sec, err := range api.ListRepoSecretsIter(ctx, owner, repo, &gogithub.ListOptions{PerPage: maxPerPage}) {
+		if err != nil {
+			return nil, wrap(fmt.Sprintf("list %s secrets", store), err)
 		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			return fmt.Errorf("decode: %w", err)
+		if out == nil {
+			out = config.Secrets{}
 		}
-		for _, sec := range page.Secrets {
-			if out == nil {
-				out = config.Secrets{}
-			}
-			out[sec.Name] = config.Secret{FromEnv: sec.Name}
-		}
-		return nil
-	})
-	return out, err
+		out[sec.Name] = config.Secret{FromEnv: sec.Name}
+	}
+	return out, nil
 }

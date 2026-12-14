@@ -45,14 +45,38 @@ func TestWrites(t *testing.T) {
 			do: func(c *Client) error {
 				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", Rules: []config.Rule{{Type: "deletion"}}})
 			},
-			want: []string{`PUT repos/o/r/rulesets/7 {"target":"branch","enforcement":"active","rules":[{"type":"deletion"}],"name":"main"}`},
+			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"type":"deletion"}],"target":"branch"}`},
+		},
+		{
+			name: "UpsertRuleset は知らない type とキー、空のリスト、null をそのまま送る",
+			do: func(c *Client) error {
+				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", Rules: []config.Rule{
+					{Type: "pull_request", Parameters: map[string]any{"brand_new_key": true, "required_reviewers": []any{}}},
+					{Type: "brand_new_rule", Parameters: map[string]any{"max_coverage_drop": nil}},
+				}})
+			},
+			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"parameters":{"brand_new_key":true,"required_reviewers":[]},"type":"pull_request"},{"parameters":{"max_coverage_drop":null},"type":"brand_new_rule"}],"target":"branch"}`},
+		},
+		{
+			name: "UpdateRepository は空文字列を送る",
+			do: func(c *Client) error {
+				return c.UpdateRepository(context.Background(), "o", "r", map[string]any{"description": ""})
+			},
+			want: []string{`PATCH repos/o/r {"description":""}`},
+		},
+		{
+			name: "UpsertLabel は既存の説明を空にできる",
+			do: func(c *Client) error {
+				return c.UpsertLabel(context.Background(), "o", "r", "priority: high", config.Label{Color: "b60205"})
+			},
+			want: []string{`PATCH repos/o/r/labels/priority: high {"color":"b60205","description":""}`},
 		},
 		{
 			name: "UpsertRuleset は無ければ POST (organization の同名は見ない)",
 			do: func(c *Client) error {
 				return c.UpsertRuleset(context.Background(), "o", "r", "org", config.Ruleset{Target: "tag", Enforcement: "active"})
 			},
-			want: []string{`POST repos/o/r/rulesets {"target":"tag","enforcement":"active","name":"org"}`},
+			want: []string{`POST repos/o/r/rulesets {"enforcement":"active","name":"org","target":"tag"}`},
 		},
 		{
 			name: "DeleteRuleset は名前から id を引いて DELETE",
@@ -68,7 +92,7 @@ func TestWrites(t *testing.T) {
 					Rules:       []config.Rule{{Type: "restrict_action_events", Parameters: map[string]any{"allowed_events": []string{"pull_request_target"}}}},
 				})
 			},
-			want: []string{`PUT repos/o/r/actions/policies/3 {"enforcement":"active","conditions":{"workflow_path":{"include":["a.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}],"name":"prt"}`},
+			want: []string{`PUT repos/o/r/actions/policies/3 {"conditions":{"workflow_path":{"exclude":[],"include":["a.yml"]}},"enforcement":"active","name":"prt","rules":[{"parameters":{"allowed_events":["pull_request_target"]},"type":"restrict_action_events"}]}`},
 		},
 		{
 			name: "UpsertActionsPolicy は無ければ POST (enterprise の同名は見ない)",

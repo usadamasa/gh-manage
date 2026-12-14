@@ -52,8 +52,10 @@ linters:
             - "!**/internal/github/**"
             - "!**/*_test.go"
           deny:
-            - pkg: "github.com/cli/go-gh/v2/pkg/api"
+            - pkg: "github.com/google/go-github"
               desc: "GitHub API は internal/github 経由で呼ぶ"
+            - pkg: "github.com/cli/go-gh"
+              desc: "token は internal/github が探す"
 
     forbidigo:
       forbid:

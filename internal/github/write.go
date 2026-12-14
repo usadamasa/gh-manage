@@ -1,81 +1,69 @@
 package github
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"slices"
+
+	gogithub "github.com/google/go-github/v93/github"
 
 	"github.com/usadamasa/gh-manage/internal/config"
 )
 
-// send issues method path with v encoded as the JSON body (nil means no body).
-func (c *Client) send(ctx context.Context, method, path string, v any) error {
-	var body io.Reader
-	if v != nil {
-		b, err := json.Marshal(v)
-		if err != nil {
-			return fmt.Errorf("%s %s: encode body: %w", method, path, err)
-		}
-		body = bytes.NewReader(b)
-	}
-	if err := c.rest.DoWithContext(ctx, method, path, body, nil); err != nil {
-		return fmt.Errorf("%s %s: %w", method, path, err)
-	}
-	return nil
-}
-
 // UpdateRepository PATCHes only the given fields of owner/name.
 func (c *Client) UpdateRepository(ctx context.Context, owner, name string, fields map[string]any) error {
-	return c.send(ctx, http.MethodPatch, "repos/"+owner+"/"+name, fields)
+	return c.do(ctx, http.MethodPatch, repoPath(owner, name), fields, nil)
 }
 
 // CreateRepository creates name under the authenticated user with an initial commit.
 // 作成時は visibility と description だけを渡し、残りの設定は続く PATCH で入れる。
 func (c *Client) CreateRepository(ctx context.Context, name string, r config.Repository) error {
-	body := map[string]any{"name": name, "auto_init": true}
+	body := gogithub.CreateRepositoryRequest{Name: name, AutoInit: new(true), Description: r.Description}
 	if r.Visibility != nil {
-		body["private"] = *r.Visibility == "private"
+		body.Private = new(*r.Visibility == "private")
 	}
-	if r.Description != nil {
-		body["description"] = *r.Description
-	}
-	return c.send(ctx, http.MethodPost, "user/repos", body)
+	_, _, err := c.api.Repositories.Create(ctx, "", body)
+	return wrap("create repository "+name, err)
 }
 
 // SetTopics replaces the topics of owner/name.
 func (c *Client) SetTopics(ctx context.Context, owner, name string, topics []string) error {
-	if topics == nil {
-		topics = []string{}
+	_, _, err := c.api.Repositories.ReplaceAllTopics(ctx, owner, name, topics)
+	return wrap("set topics", err)
+}
+
+func rulesetsPath(owner, repo string) string {
+	return repoPath(owner, repo) + "/rulesets"
+}
+
+func actionsPoliciesPath(owner, repo string) string {
+	return repoPath(owner, repo) + "/actions/policies"
+}
+
+// upsert PUTs body to path/<id> if name is in ids, or POSTs it to path.
+func (c *Client) upsert(ctx context.Context, path string, ids map[string]int64, name string, body any) error {
+	if id, ok := ids[name]; ok {
+		return c.do(ctx, http.MethodPut, fmt.Sprintf("%s/%d", path, id), body, nil)
 	}
-	return c.send(ctx, http.MethodPut, "repos/"+owner+"/"+name+"/topics", map[string]any{"names": topics})
+	return c.do(ctx, http.MethodPost, path, body, nil)
 }
 
 // UpsertRuleset updates the repository ruleset called rulesetName, or creates it.
 func (c *Client) UpsertRuleset(ctx context.Context, owner, repo, rulesetName string, rs config.Ruleset) error {
-	prefix := "repos/" + owner + "/" + repo + "/rulesets"
-	ids, err := c.rulesetIDs(ctx, prefix)
+	ids, err := c.rulesetIDs(ctx, owner, repo)
 	if err != nil {
 		return err
 	}
-	body := struct {
+	return c.upsert(ctx, rulesetsPath(owner, repo), ids, rulesetName, struct {
 		config.Ruleset
 		Name string `json:"name"`
-	}{rs, rulesetName}
-	if id, ok := ids[rulesetName]; ok {
-		return c.send(ctx, http.MethodPut, fmt.Sprintf("%s/%d", prefix, id), body)
-	}
-	return c.send(ctx, http.MethodPost, prefix, body)
+	}{rs, rulesetName})
 }
 
 // DeleteRuleset deletes the repository ruleset called rulesetName.
 func (c *Client) DeleteRuleset(ctx context.Context, owner, repo, rulesetName string) error {
-	prefix := "repos/" + owner + "/" + repo + "/rulesets"
-	ids, err := c.rulesetIDs(ctx, prefix)
+	ids, err := c.rulesetIDs(ctx, owner, repo)
 	if err != nil {
 		return err
 	}
@@ -83,98 +71,73 @@ func (c *Client) DeleteRuleset(ctx context.Context, owner, repo, rulesetName str
 	if !ok {
 		return fmt.Errorf("%s/%s: ruleset %q が無い", owner, repo, rulesetName)
 	}
-	return c.send(ctx, http.MethodDelete, fmt.Sprintf("%s/%d", prefix, id), nil)
-}
-
-// rulesetIDs maps the names of the repository's own rulesets to their ids.
-func (c *Client) rulesetIDs(ctx context.Context, prefix string) (map[string]int64, error) {
-	list, err := getList[rulesetSummary](ctx, c, prefix+"?per_page=100")
-	if err != nil {
-		return nil, err
-	}
-	ids := map[string]int64{}
-	for _, rs := range list {
-		if rs.SourceType == "Repository" {
-			ids[rs.Name] = rs.ID
-		}
-	}
-	return ids, nil
+	_, err = c.api.Repositories.DeleteRuleset(ctx, owner, repo, id)
+	return wrap("delete ruleset "+rulesetName, err)
 }
 
 // UpsertActionsPolicy updates the repository Actions policy called policyName, or creates it.
 func (c *Client) UpsertActionsPolicy(ctx context.Context, owner, repo, policyName string, p config.ActionsPolicy) error {
-	prefix := "repos/" + owner + "/" + repo
-	list, err := c.listActionsPolicies(ctx, prefix)
+	ids, err := c.actionsPolicyIDs(ctx, owner, repo)
 	if err != nil {
 		return err
 	}
-	body := struct {
+	return c.upsert(ctx, actionsPoliciesPath(owner, repo), ids, policyName, struct {
 		config.ActionsPolicy
 		Name string `json:"name"`
-	}{p, policyName}
-	if id, ok := actionsPolicyID(list, policyName); ok {
-		return c.send(ctx, http.MethodPut, fmt.Sprintf("%s/actions/policies/%d", prefix, id), body)
-	}
-	return c.send(ctx, http.MethodPost, prefix+"/actions/policies", body)
+	}{p, policyName})
 }
 
 // DeleteActionsPolicy deletes the repository Actions policy called policyName.
 func (c *Client) DeleteActionsPolicy(ctx context.Context, owner, repo, policyName string) error {
-	prefix := "repos/" + owner + "/" + repo
-	list, err := c.listActionsPolicies(ctx, prefix)
+	ids, err := c.actionsPolicyIDs(ctx, owner, repo)
 	if err != nil {
 		return err
 	}
-	id, ok := actionsPolicyID(list, policyName)
+	id, ok := ids[policyName]
 	if !ok {
 		return fmt.Errorf("%s/%s: actions policy %q が無い", owner, repo, policyName)
 	}
-	return c.send(ctx, http.MethodDelete, fmt.Sprintf("%s/actions/policies/%d", prefix, id), nil)
-}
-
-func actionsPolicyID(list []actionsPolicyEntry, name string) (int64, bool) {
-	for _, p := range list {
-		if p.Name == name {
-			return p.ID, true
-		}
-	}
-	return 0, false
+	_, err = c.api.Actions.DeleteRepositoryPolicy(ctx, owner, repo, id)
+	return wrap("delete actions policy "+policyName, err)
 }
 
 // UpsertLabel updates the label called labelName, or creates it.
 func (c *Client) UpsertLabel(ctx context.Context, owner, repo, labelName string, l config.Label) error {
-	prefix := "repos/" + owner + "/" + repo + "/labels"
-	list, err := getList[labelEntry](ctx, c, prefix+"?per_page=100")
-	if err != nil {
+	var live config.Settings
+	if err := c.readLabels(ctx, owner, repo, &live); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(list, func(e labelEntry) bool { return e.Name == labelName }) {
-		return c.send(ctx, http.MethodPatch, labelPath(prefix, labelName), l)
+	if _, ok := live.Labels[labelName]; ok {
+		_, _, err := c.api.Issues.UpdateLabel(ctx, owner, repo, url.PathEscape(labelName),
+			gogithub.UpdateIssueLabelRequest{Color: &l.Color, Description: &l.Description})
+		return wrap("update label "+labelName, err)
 	}
-	return c.send(ctx, http.MethodPost, prefix, map[string]string{"name": labelName, "color": l.Color, "description": l.Description})
+	_, _, err := c.api.Issues.CreateLabel(ctx, owner, repo,
+		gogithub.CreateIssueLabelRequest{Name: labelName, Color: &l.Color, Description: &l.Description})
+	return wrap("create label "+labelName, err)
 }
 
 // DeleteLabel deletes the label called labelName.
+// go-github は名前を escape しない。label 名には空白や : や / が入る。
 func (c *Client) DeleteLabel(ctx context.Context, owner, repo, labelName string) error {
-	return c.send(ctx, http.MethodDelete, labelPath("repos/"+owner+"/"+repo+"/labels", labelName), nil)
-}
-
-// labelPath escapes the name: label 名には空白や : や / が入る。
-func labelPath(prefix, labelName string) string {
-	return prefix + "/" + url.PathEscape(labelName)
+	_, err := c.api.Issues.DeleteLabel(ctx, owner, repo, url.PathEscape(labelName))
+	return wrap("delete label "+labelName, err)
 }
 
 // CreateVariable creates the Actions variable name.
 func (c *Client) CreateVariable(ctx context.Context, owner, repo, name, value string) error {
-	return c.send(ctx, http.MethodPost, "repos/"+owner+"/"+repo+"/actions/variables", map[string]string{"name": name, "value": value})
+	_, err := c.api.Actions.CreateRepoVariable(ctx, owner, repo, gogithub.ActionsCreateVariableRequest{Name: name, Value: value})
+	return wrap("create variable "+name, err)
 }
 
 // UpdateVariable replaces the value of the Actions variable name.
 func (c *Client) UpdateVariable(ctx context.Context, owner, repo, name, value string) error {
-	return c.send(ctx, http.MethodPatch, "repos/"+owner+"/"+repo+"/actions/variables/"+name, map[string]string{"name": name, "value": value})
+	_, err := c.api.Actions.UpdateRepoVariable(ctx, owner, repo, name, gogithub.ActionsUpdateVariableRequest{Name: &name, Value: &value})
+	return wrap("update variable "+name, err)
 }
 
 // DeleteVariable deletes the Actions variable name.
 func (c *Client) DeleteVariable(ctx context.Context, owner, repo, name string) error {
-	return c.send(ctx, http.MethodDelete, "repos/"+owner+"/"+repo+"/actions/variables/"+name, nil)
+	_, err := c.api.Actions.DeleteRepoVariable(ctx, owner, repo, name)
+	return wrap("delete variable "+name, err)
 }

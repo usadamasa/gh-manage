@@ -5,57 +5,67 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"net/http"
+	"iter"
 
+	gogithub "github.com/google/go-github/v93/github"
 	"golang.org/x/crypto/nacl/box"
 )
 
 // SecretStore is where a repository secret lives.
 type SecretStore string
 
-// Secret stores. 値は API のパスの一部 (repos/{owner}/{repo}/<store>/secrets) になる。
+// Secret stores.
 const (
 	SecretsActions    SecretStore = "actions"
 	SecretsDependabot SecretStore = "dependabot"
 )
 
-func secretsPath(owner, repo string, store SecretStore) (string, error) {
+// secretsAPI is what the Actions and the Dependabot secrets have in common.
+type secretsAPI interface {
+	GetRepoPublicKey(ctx context.Context, owner, repo string) (*gogithub.PublicKey, *gogithub.Response, error)
+	ListRepoSecretsIter(ctx context.Context, owner, repo string, opts *gogithub.ListOptions) iter.Seq2[*gogithub.Secret, error]
+	CreateOrUpdateRepoSecret(ctx context.Context, owner, repo, name string, body gogithub.SecretRequest) (*gogithub.Response, error)
+	DeleteRepoSecret(ctx context.Context, owner, repo, name string) (*gogithub.Response, error)
+}
+
+func (c *Client) secrets(store SecretStore) (secretsAPI, error) {
 	switch store {
-	case SecretsActions, SecretsDependabot:
-		return "repos/" + owner + "/" + repo + "/" + string(store) + "/secrets", nil
+	case SecretsActions:
+		return c.api.Actions, nil
+	case SecretsDependabot:
+		return c.api.Dependabot, nil
 	default:
-		return "", fmt.Errorf("unknown secret store %q", store)
+		return nil, fmt.Errorf("unknown secret store %q", store)
 	}
 }
 
 // PutSecret seals value with the repository's public key and creates or replaces the secret.
 // 値は封緘してから送り、エラーにも載せない。
 func (c *Client) PutSecret(ctx context.Context, owner, repo string, store SecretStore, name, value string) error {
-	prefix, err := secretsPath(owner, repo, store)
+	api, err := c.secrets(store)
 	if err != nil {
 		return err
 	}
-	var key struct {
-		KeyID string `json:"key_id"`
-		Key   string `json:"key"`
+	key, _, err := api.GetRepoPublicKey(ctx, owner, repo)
+	if err != nil {
+		return wrap(fmt.Sprintf("get %s public key", store), err)
 	}
-	if err := c.getJSON(ctx, prefix+"/public-key", &key); err != nil {
-		return err
-	}
-	sealed, err := seal(key.Key, value)
+	sealed, err := seal(key.GetKey(), value)
 	if err != nil {
 		return fmt.Errorf("%s/%s: secret %s: %w", owner, repo, name, err)
 	}
-	return c.send(ctx, http.MethodPut, prefix+"/"+name, map[string]string{"encrypted_value": sealed, "key_id": key.KeyID})
+	_, err = api.CreateOrUpdateRepoSecret(ctx, owner, repo, name, gogithub.SecretRequest{KeyID: key.GetKeyID(), EncryptedValue: sealed})
+	return wrap(fmt.Sprintf("put %s secret %s", store, name), err)
 }
 
 // DeleteSecret deletes the secret called name.
 func (c *Client) DeleteSecret(ctx context.Context, owner, repo string, store SecretStore, name string) error {
-	prefix, err := secretsPath(owner, repo, store)
+	api, err := c.secrets(store)
 	if err != nil {
 		return err
 	}
-	return c.send(ctx, http.MethodDelete, prefix+"/"+name, nil)
+	_, err = api.DeleteRepoSecret(ctx, owner, repo, name)
+	return wrap(fmt.Sprintf("delete %s secret %s", store, name), err)
 }
 
 // seal encrypts value for the base64 Curve25519 public key, as the secrets API requires (libsodium sealed box).
