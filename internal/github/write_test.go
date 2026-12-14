@@ -48,14 +48,24 @@ func TestWrites(t *testing.T) {
 			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"type":"deletion"}],"target":"branch"}`},
 		},
 		{
-			name: "UpsertRuleset は知らない type とキー、空のリスト、null をそのまま送る",
+			name: "UpsertRuleset は知らない type とキー、空のリストをそのまま送る",
 			do: func(c *Client) error {
 				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", Rules: []config.Rule{
 					{Type: "pull_request", Parameters: map[string]any{"brand_new_key": true, "required_reviewers": []any{}}},
+				}})
+			},
+			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"parameters":{"brand_new_key":true,"required_reviewers":[]},"type":"pull_request"}],"target":"branch"}`},
+		},
+		{
+			// GET は値の無いキーを null で返すが、PUT は null を 422 で拒む (code_coverage の max_coverage_drop など)
+			name: "UpsertRuleset は parameters の null のキーを送らない",
+			do: func(c *Client) error {
+				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", Rules: []config.Rule{
+					{Type: "code_coverage", Parameters: map[string]any{"max_coverage_drop": nil, "minimum_coverage": 80}},
 					{Type: "brand_new_rule", Parameters: map[string]any{"max_coverage_drop": nil}},
 				}})
 			},
-			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"parameters":{"brand_new_key":true,"required_reviewers":[]},"type":"pull_request"},{"parameters":{"max_coverage_drop":null},"type":"brand_new_rule"}],"target":"branch"}`},
+			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"parameters":{"minimum_coverage":80},"type":"code_coverage"},{"type":"brand_new_rule"}],"target":"branch"}`},
 		},
 		{
 			name: "UpdateRepository は空文字列を送る",
@@ -195,6 +205,22 @@ func TestLabelPath_Escaped(t *testing.T) {
 	}
 	if got, want := ft.requests[0].URL.EscapedPath(), "/repos/o/r/labels/area:%20a%2Fb"; got != want {
 		t.Errorf("path = %q, want %q", got, want)
+	}
+}
+
+// TestUpsertRuleset_KeepsDesired checks that dropping null parameters leaves the caller's ruleset as it was.
+func TestUpsertRuleset_KeepsDesired(t *testing.T) {
+	c, _ := newTestClient(t, map[string]fakeResponse{
+		"GET repos/o/r/rulesets?per_page=100": {body: `[{"id":7,"name":"main","source_type":"Repository"}]`},
+		"PUT repos/o/r/rulesets/7":            {body: `{}`},
+	})
+	params := map[string]any{"max_coverage_drop": nil}
+	rs := config.Ruleset{Target: "branch", Rules: []config.Rule{{Type: "code_coverage", Parameters: params}}}
+	if err := c.UpsertRuleset(context.Background(), "o", "r", "main", rs); err != nil {
+		t.Fatalf("UpsertRuleset() error = %v", err)
+	}
+	if want := map[string]any{"max_coverage_drop": nil}; !reflect.DeepEqual(params, want) {
+		t.Errorf("parameters = %v, want %v", params, want)
 	}
 }
 

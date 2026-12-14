@@ -55,10 +55,30 @@ func (c *Client) UpsertRuleset(ctx context.Context, owner, repo, rulesetName str
 	if err != nil {
 		return err
 	}
+	rs.Rules = withoutNullParameters(rs.Rules)
 	return c.upsert(ctx, rulesetsPath(owner, repo), ids, rulesetName, struct {
 		config.Ruleset
 		Name string `json:"name"`
 	}{rs, rulesetName})
+}
+
+// withoutNullParameters copies rules leaving out parameters whose value is null.
+// GET は値の無いキーを null で返すが、PUT と POST は null を 422 で拒む (code_coverage の max_coverage_drop など)。
+func withoutNullParameters(rules []config.Rule) []config.Rule {
+	out := make([]config.Rule, len(rules))
+	for i, r := range rules {
+		out[i] = r
+		if r.Parameters == nil {
+			continue
+		}
+		out[i].Parameters = make(map[string]any, len(r.Parameters))
+		for k, v := range r.Parameters {
+			if v != nil {
+				out[i].Parameters[k] = v
+			}
+		}
+	}
+	return out
 }
 
 // DeleteRuleset deletes the repository ruleset called rulesetName.
