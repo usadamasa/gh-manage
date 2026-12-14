@@ -43,7 +43,6 @@ jobs:
             ^actions/
             ^settings/
             ^scripts/
-            (^|/)\.go-arch-lint\.ya?ml$
           review-instructions: |
             このリポジトリは gh-manage。自分が保有する GitHub リポジトリの設定を宣言的に管理する Go の CLI
             (live を読んで差分を出し、apply で書き込む stateless な reconciler) と、
