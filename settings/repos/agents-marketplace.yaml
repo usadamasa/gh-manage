@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schema.json
 # repository と ruleset は base のまま
 # CLAUDE_CODE_OAUTH_TOKEN は PR をレビューする claude-code-action の認証 (claude setup-token で作る OAuth トークン)
-topics: [tier-2]
+topics: [tier-1]
 # GitHub は 2026-12-02 から、event policy を持たない public リポジトリの pull_request_target を既定の policy で止める。
 # claude-review.yml だけに絞って pull_request_target を許す。allowed_events は allowlist なので、
 # workflow を絞らないと validate.yml の push と pull_request まで止まる
