@@ -31,9 +31,6 @@ rulesets:
               integration_id: 15368
           strict_required_status_checks_policy: true
       - type: code_coverage
-        parameters:
-          max_coverage_drop: null
-          minimum_coverage: null
 labels:
   # Dependabot が付ける
   dependencies:
