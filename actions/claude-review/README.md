@@ -129,14 +129,14 @@ gh-manage の `settings/repos/<repo>.yaml` に次を足し、apply で配る。
 
 ```yaml
 # pull_request_target は event policy を持たない public リポジトリでは既定の policy で止まる。
-# allowed_events は allowlist なので、claude-review.yml だけに絞って許す
+# allowed_events は allowlist なので、claude-review.yaml だけに絞って許す
 actions_policies:
   claude-review-pull-request-target:
     enforcement: active
     conditions:
       workflow_path:
         include:
-          - .github/workflows/claude-review.yml
+          - .github/workflows/claude-review.yaml
         exclude: []
     rules:
       - type: restrict_action_events
@@ -160,6 +160,7 @@ labels:
 ```
 
 workflow のファイル名は `actions_policies` の `workflow_path` と揃える。
+private のリポジトリでは `pull_request_target` が既定の policy で止まらないので、`actions_policies` は要らない。
 `risk: low` と `risk: high` が無いリポジトリでは、ラベルを付けずに warning を出して続ける。
 
 ## 使い方
