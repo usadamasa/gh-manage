@@ -31,14 +31,14 @@ labels:
   # PR に付けると claude-review のレビューが動き、レビューを書いた後に workflow が外す
   claude-review:
     color: "0e8a16"
-    description: "Claude にコードレビューさせる (付けると workflow が動き、終わると外れる)"
+    description: "Claude にレビューさせる"
   # claude-review のレビューを書き終えた PR に workflow がリスクの判定を付け、反対側を外す
   "risk: low":
     color: "c2e0c6"
-    description: "claude-review の判定で、人のレビューを経ずにマージしてよい変更"
+    description: "人のレビュー不要"
   "risk: high":
     color: "d93f0b"
-    description: "claude-review の判定で、人のレビューが要る変更 (判定の失敗を含む)"
+    description: "人のレビューが要る"
   # 過去の issue に付いている
   chore:
     color: "ededed"

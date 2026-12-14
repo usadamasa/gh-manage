@@ -150,13 +150,13 @@ secrets:
 labels:
   claude-review:
     color: "0e8a16"
-    description: "Claude にコードレビューさせる (付けると workflow が動き、終わると外れる)"
+    description: "Claude にレビューさせる"
   "risk: low":
     color: "c2e0c6"
-    description: "claude-review の判定で、人のレビューを経ずにマージしてよい変更"
+    description: "人のレビュー不要"
   "risk: high":
     color: "d93f0b"
-    description: "claude-review の判定で、人のレビューが要る変更 (判定の失敗を含む)"
+    description: "人のレビューが要る"
 ```
 
 workflow のファイル名は `actions_policies` の `workflow_path` と揃える。
