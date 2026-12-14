@@ -121,6 +121,14 @@ review_json() {
   [ "$output" = "$(printf '%s\n' .textlintrc.json skills/a/base.textlintrc.json)" ]
 }
 
+@test "match-paths: go-arch-lint の設定は .golangci.yml と同じく当たる" {
+  run bash -c "printf '%s\n' .go-arch-lint.yml sub/.go-arch-lint.yaml docs/go-arch-lint.md \
+    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' .go-arch-lint.yml sub/.go-arch-lint.yaml)" ]
+}
+
 @test "match-paths: 共通の固定パスはリポジトリ固有のディレクトリ (plugins/ の hook、.claude-plugin/) を含まない" {
   run bash -c "printf '%s\n' plugins/harness/hooks/hooks.json .claude-plugin/marketplace.json scripts/validate.sh \
     | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
