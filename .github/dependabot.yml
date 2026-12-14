@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # 3 つとも group は作らず、パッケージごとに PR を出させる。group の PR が開いた
+  # group は作らず、パッケージごとに PR を出させる。group の PR が開いた
   # ままだと同じ group の更新が全部止まり、1 つの更新の不具合で他の更新まで
-  # 巻き添えになる。
+  # 巻き添えになる。例外は github-actions の claude-code-action だけ。
   - package-ecosystem: gomod
     directory: /
     schedule:
@@ -21,6 +21,14 @@ updates:
       - /actions/*
     schedule:
       interval: weekly
+    # claude-code-action は本番の action と評価 workflow で同じ pin を求める
+    # (tests/claude-review-eval.bats)。directory ごとの PR では片方だけが上がって
+    # 落ちるので、directory をまたいで 1 本の PR にする。
+    groups:
+      claude-code-action:
+        group-by: dependency-name
+        patterns:
+          - anthropics/claude-code-action
 
   # devShell の Go と lint ツールの版は flake.lock の nixpkgs の rev で決まる。
   # nix の対象は flake.lock の input (nixpkgs と go-arch-metrics) の更新だけで、
