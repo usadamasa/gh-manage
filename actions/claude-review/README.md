@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
       - id: review
-        uses: usadamasa/gh-manage/actions/claude-review@main
+        uses: usadamasa/gh-manage/actions/claude-review@vYYYY.MMDD.N
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           high-risk-paths: |
@@ -87,7 +87,7 @@ jobs:
       pull-requests: write
       statuses: write
     steps:
-      - uses: usadamasa/gh-manage/actions/claude-review-post@main
+      - uses: usadamasa/gh-manage/actions/claude-review-post@vYYYY.MMDD.N
         with:
           verdict: ${{ needs.judge.outputs.verdict }}
 ```
@@ -119,8 +119,8 @@ jobs:
 
 ### 参照の固定
 
-`@main` の参照と、`claude-review` が呼ぶ `anthropics/claude-code-action` は、呼び出し側で `gh actions-lock` を
-実行して `actions.lock` に記録する。この action の更新を取り込むときは `gh actions-lock --relock` で記録を進める。
+`vYYYY.MMDD.N` の決め方と上げ方は [actions の「呼び方」](../README.md#呼び方) に従う。
+`claude-review` が呼ぶ `anthropics/claude-code-action` も、呼び出し側の `actions.lock` に載る。
 gh-manage 自身は [claude-review.yaml](../../.github/workflows/claude-review.yaml) から `$/` で呼び、base の commit の action を使う。
 
 ## リポジトリへの入れ方

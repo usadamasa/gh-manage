@@ -9,6 +9,10 @@ inputs:
   private-key:
     description: 'Private key of the GitHub App that tagpr runs as'
     required: true
+  auto-merge:
+    description: 'Enable auto-merge on the release pull request when "true"'
+    required: false
+    default: 'false'
 
 outputs:
   tag:
@@ -38,3 +42,13 @@ runs:
       id: tagpr
       env:
         GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
+    # tag が出た run の pull_request はマージ済みのリリース PR なので対象にしない。
+    # GITHUB_TOKEN で掛けると、マージの push がタグを打つ workflow を起動しない
+    - name: Enable auto-merge
+      if: inputs.auto-merge == 'true' && steps.tagpr.outputs.tag == '' && steps.tagpr.outputs.pull_request != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        PR_URL: ${{ fromJSON(steps.tagpr.outputs.pull_request || '{}').html_url }}
+      run: gh pr merge --auto --merge "$PR_URL"

@@ -183,16 +183,16 @@ jobs:
       contents: read
       issues: read
       pull-requests: write
-    uses: usadamasa/gh-manage/.github/workflows/sync-pr-labels.yaml@main
+    uses: usadamasa/gh-manage/.github/workflows/sync-pr-labels.yaml@vYYYY.MMDD.N
     # with:
     #   copy-pattern: '^(bug|enhancement|area: .+)$'  # 既定は種類と area: *
 ```
 
+`vYYYY.MMDD.N` の決め方と Dependabot での上げ方は [actions/README.md](actions/README.md#呼び方) と同じ。
+
 gh-actions-lock は別リポジトリの reusable workflow を固定しない
 ([github/gh-actions-lock#179](https://github.com/github/gh-actions-lock/issues/179))。
-呼び出し側の lockfile には `[]` と載るだけなので、`@main` は gh-manage の main へ push した時点で、
-全呼び出し側の実行内容が変わる
-(`@main` の composite action は lockfile の commit で止まるのと違う)。止めたいときは commit SHA で呼ぶ。
+呼び出し側の lockfile には `[]` と載るだけなので、実行内容は `uses:` のタグだけで決まる。
 
 ## 開発
 
@@ -229,6 +229,14 @@ task ci       # format + lint + test + build
 コードが変わらなくても新しく公開された脆弱性を拾うため、`.github/workflows/vulncheck.yaml` が
 `task vulncheck` を週次で回す。module モードは修正版の無い advisory (golang.org/x/crypto の GO-2026-5932) で
 常に落ちるので、同じ workflow で結果を job summary に出すだけにしている。
+
+### リリース
+
+main へ push すると [tagpr](https://github.com/Songmu/tagpr) がリリース PR を作る (`.github/workflows/tagpr.yaml`)。
+リリース PR は `ci-status-check` が通ると自動でマージされ、タグと GitHub Release が付く。人の操作は要らない。
+
+タグは calver の `vYYYY.MMDD.N`。月日は 4 桁にゼロ埋めし (1 月 5 日は `v2027.0105.0`)、`N` は同じ日の何本目かを 0 から数える。
+日付はリリース PR がマージされた時点の UTC になる。
 
 ## なぜ自作か
 

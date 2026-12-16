@@ -1,0 +1,9 @@
+# tagpr の設定 (git config 形式)。https://github.com/Songmu/tagpr
+[tagpr]
+  releaseBranch = main
+  # バージョンは git のタグだけで持つ
+  versionFile = -
+  vPrefix = true
+  # 月と日はゼロ埋めの 0M と 0D で書く。MM と DD はゼロが落ち、1 月 11 日と 11 月 1 日が同じ 111 になる
+  calendarVersioning = YYYY.0M0D.MICRO
+  release = true

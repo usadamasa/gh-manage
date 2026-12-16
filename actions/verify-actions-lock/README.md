@@ -4,11 +4,12 @@
 ワークフローの `uses:` が `.github/workflows/actions.lock` と一致するかを検証する。
 拡張のバージョンはこの action が固定する。
 バージョンを上げると、schema のバージョンが同じでも verify の判定が変わることがある。
-呼ぶ側の `actions.lock` が落ちたら、`gh actions-lock --relock` で記録し直す。
+この action を上げる PR で呼ぶ側の検証が落ちたら、そのブランチで `gh actions-lock` を実行して記録し直す。
+`incomplete-lockfile` が残るときだけ `--relock` を付ける。
 
 ## 使い方
 
-`actions/checkout` の後に置く。入力は無い。
+`actions/checkout` の後に置く。入力は無い。`vYYYY.MMDD.N` は [actions の「呼び方」](../README.md#呼び方) に従って置き換える。
 
 ```yaml
 jobs:
@@ -16,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: usadamasa/gh-manage/actions/verify-actions-lock@main
+      - uses: usadamasa/gh-manage/actions/verify-actions-lock@vYYYY.MMDD.N
 ```
 
 ## private な action に依存するリポジトリ
