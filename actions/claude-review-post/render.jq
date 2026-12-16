@@ -22,6 +22,9 @@ def rank: {must: 0, should: 1, nit: 2}[.];
 def badge($label; $value; $light; $dark):
   "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://img.shields.io/badge/\($label)-\($value)-\($dark)?labelColor=3d444d\">"
   + "<img alt=\"\($label): \($value)\" src=\"https://img.shields.io/badge/\($label)-\($value)-\($light)\"></picture>";
+# 色は、shields.io が背景の明るさで選ぶ文字色 (#333 か白) とのコントラスト比が 4.5 以上になるものにする
+def count_badge($label; $count; $color):
+  if $count == 0 then badge($label; $count; "d0d7de"; "6e7681") else badge($label; $count; $color; $color) end;
 
 # 空・.・.. の segment と絶対パスは、リンクの先がリポジトリの外へ出うるのでリンクにしない。
 # token の形の文字列を含む path も、URL に token を残さないようリンクにしない
@@ -46,10 +49,10 @@ def human($findings; $n):
      else "NOTE" end) as $alert
   | [ $marker,
       "### claude-review "
-        + ([ (if .risk == "low" then badge("risk"; "low"; "1a7f37"; "3fb950") else badge("risk"; "high"; "cf222e"; "f85149") end),
-             badge("must"; $must; "cf222e"; "f85149"),
-             badge("should"; $should; "9a6700"; "d29922"),
-             badge("nit"; $nit; "6e7781"; "9198a1") ] | join(" "))
+        + ([ (if .risk == "low" then badge("risk"; "low"; "7ee787"; "7ee787") else badge("risk"; "high"; "da3633"; "da3633") end),
+             count_badge("must"; $must; "da3633"),
+             count_badge("should"; $should; "ffc107"),
+             count_badge("nit"; $nit; "80ccff") ] | join(" "))
         + " · [`\($sha[0:7])`](https://github.com/\($repo)/pull/\($pr)/commits/\($sha)) · [run](\($run))",
       "",
       "> [!\($alert)]",
