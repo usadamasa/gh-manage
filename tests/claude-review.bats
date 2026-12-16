@@ -763,10 +763,27 @@ finding_json() {
   heading=$(sed -n 2p "$WORK_DIR/review.md")
   [ "$(grep -o '<picture>' <<< "$heading" | wc -l)" -eq 4 ]
   dark='<source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge'
-  [[ "$heading" == *"<picture>$dark/risk-low-3fb950?labelColor=3d444d\"><img alt=\"risk: low\" src=\"https://img.shields.io/badge/risk-low-1a7f37\"></picture>"* ]]
-  [[ "$heading" == *"<picture>$dark/must-0-f85149?labelColor=3d444d\"><img alt=\"must: 0\" src=\"https://img.shields.io/badge/must-0-cf222e\"></picture>"* ]]
-  [[ "$heading" == *"<picture>$dark/should-0-d29922?labelColor=3d444d\"><img alt=\"should: 0\" src=\"https://img.shields.io/badge/should-0-9a6700\"></picture>"* ]]
-  [[ "$heading" == *"<picture>$dark/nit-1-9198a1?labelColor=3d444d\"><img alt=\"nit: 1\" src=\"https://img.shields.io/badge/nit-1-6e7781\"></picture>"* ]]
+  [[ "$heading" == *"<picture>$dark/risk-low-7ee787?labelColor=3d444d\"><img alt=\"risk: low\" src=\"https://img.shields.io/badge/risk-low-7ee787\"></picture>"* ]]
+  [[ "$heading" == *"<picture>$dark/must-0-6e7681?labelColor=3d444d\"><img alt=\"must: 0\" src=\"https://img.shields.io/badge/must-0-d0d7de\"></picture>"* ]]
+  [[ "$heading" == *"<picture>$dark/should-0-6e7681?labelColor=3d444d\"><img alt=\"should: 0\" src=\"https://img.shields.io/badge/should-0-d0d7de\"></picture>"* ]]
+  [[ "$heading" == *"<picture>$dark/nit-1-80ccff?labelColor=3d444d\"><img alt=\"nit: 1\" src=\"https://img.shields.io/badge/nit-1-80ccff\"></picture>"* ]]
+}
+
+@test "post: 件数のバッジは、0 件なら灰色、1 件以上なら重さごとの色にする" {
+  local severity color count light dark heading
+  while read -r severity color; do
+    for count in 0 1 2; do
+      if [ "$count" -eq 0 ]; then light=d0d7de dark=6e7681; else light=$color dark=$color; fi
+      export VERDICT="$(post_verdict low claude | jq -c --argjson f "$(finding_json "$severity")" \
+        --argjson n "$count" '.findings = [range($n) | $f]')"
+      run_post
+
+      [ "$status" -eq 0 ]
+      heading=$(sed -n 2p "$WORK_DIR/review.md")
+      [[ "$heading" == *"/$severity-$count-$dark?labelColor=3d444d\"><img alt=\"$severity: $count\" src=\"https://img.shields.io/badge/$severity-$count-$light\">"* ]] \
+        || { echo "$severity $count 件: $heading"; return 1; }
+    done
+  done <<< $'must da3633\nshould ffc107\nnit 80ccff'
 }
 
 @test "post: high のバッジは high の色にする" {
@@ -775,7 +792,7 @@ finding_json() {
 
   [ "$status" -eq 0 ]
   heading=$(sed -n 2p "$WORK_DIR/review.md")
-  [[ "$heading" == *'srcset="https://img.shields.io/badge/risk-high-f85149?labelColor=3d444d"><img alt="risk: high" src="https://img.shields.io/badge/risk-high-cf222e">'* ]]
+  [[ "$heading" == *'srcset="https://img.shields.io/badge/risk-high-da3633?labelColor=3d444d"><img alt="risk: high" src="https://img.shields.io/badge/risk-high-da3633">'* ]]
 }
 
 @test "post: 見出しの行に、短い SHA を PR の commit へのリンクにしたものと run のリンクを置く" {
