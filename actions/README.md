@@ -11,6 +11,35 @@
 | [update-flake-lock](update-flake-lock/README.md) | `nix flake update` で flake.lock を上げ、差分があれば PR を作る・更新する |
 | [verify-actions-lock](verify-actions-lock/README.md) | gh-actions-lock を入れ、ワークフローが `actions.lock` と一致するかを検証する |
 
+## 呼び方
+
+リリースのタグで呼ぶ。`vYYYY.MMDD.N` は [最新のリリース](https://github.com/usadamasa/gh-manage/releases/latest) のタグに
+置き換える (各 action の README の例も同じ)。
+
 ```yaml
-- uses: usadamasa/gh-manage/actions/<name>@main
+- uses: usadamasa/gh-manage/actions/<name>@vYYYY.MMDD.N
 ```
+
+呼び出し側で `gh actions-lock` を実行し、タグの commit を `actions.lock` に記録する。
+
+## バージョンを上げる
+
+呼び出し側の Dependabot に上げさせる。`@main` のようなブランチの参照は、Dependabot の更新の対象にならない。
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gh-manage:
+        patterns:
+          - usadamasa/gh-manage*
+```
+
+- `actions/` の action は、いくつ呼んでいても 1 つの依存として同じ PR で上がる。reusable workflow
+  (`sync-pr-labels.yaml`) は別の依存になるので、`groups` で同じ PR にまとめる
+- Dependabot の PR で `actions.lock` の検証が落ちたら、その PR のブランチで `gh actions-lock` を実行する

@@ -11,6 +11,7 @@ Nix はこの action が入れるので、呼ぶ側で入れない。devShell �
 
 `actions/checkout` の後に置く。PR を作ったブランチで CI を走らせるなら、`token` に PAT を渡す
 (`github.token` で作った PR と push では CI が走らない)。
+`vYYYY.MMDD.N` は [actions の「呼び方」](../README.md#呼び方) に従って置き換える。
 
 ```yaml
 "on":
@@ -26,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: usadamasa/gh-manage/actions/update-flake-lock@main
+      - uses: usadamasa/gh-manage/actions/update-flake-lock@vYYYY.MMDD.N
         with:
           token: ${{ secrets.GH_AUTOMATION_TOKEN }}
           pr-assignees: usadamasa

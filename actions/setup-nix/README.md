@@ -6,12 +6,12 @@ devShell の PATH と env を `GITHUB_PATH` / `GITHUB_ENV` に書くので、以
 
 ## 使い方
 
-`actions/checkout` の後に置く。
+`actions/checkout` の後に置く。`vYYYY.MMDD.N` は [actions の「呼び方」](../README.md#呼び方) に従って置き換える。
 
 ```yaml
 steps:
   - uses: actions/checkout@v7.0.1
-  - uses: usadamasa/gh-manage/actions/setup-nix@main
+  - uses: usadamasa/gh-manage/actions/setup-nix@vYYYY.MMDD.N
   - run: task test
 ```
 
@@ -21,7 +21,7 @@ steps:
 | `devshell` | `default` | 読み込む devShell の名前 (`nix develop .#<name>`) |
 
 ```yaml
-  - uses: usadamasa/gh-manage/actions/setup-nix@main
+  - uses: usadamasa/gh-manage/actions/setup-nix@vYYYY.MMDD.N
     with:
       cache: false
       devshell: lint
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: usadamasa/gh-manage/actions/setup-nix@main
+      - uses: usadamasa/gh-manage/actions/setup-nix@vYYYY.MMDD.N
 ```
 
 - CI の `on` に `push` を足す形にしない。CI の `cancel-in-progress` で続けてマージした run が止まると、
@@ -93,8 +93,7 @@ jobs:
 - CI で `devshell` を渡すなら、この workflow にも同じ `devshell` を渡す。渡さないと main が保存する key と CI が引く key がずれる
 - merge queue を使うリポジトリも追加の設定は要らない。`merge_group` の run は default branch の cache を戻し、保存しない。
   queue からのマージで `push` が起きて、この workflow が走る
-- setup-nix の参照を新しい commit へ進める (`gh actions-lock --relock`) 変更に、この workflow も入れる。
-  片方だけだと PR の run が保存しなくなり、cache がどこにも作られない
+- この workflow と CI の setup-nix は同じタグに揃える (Dependabot は同じ PR で両方を上げる)。片方だけ上げると PR の run が保存しなくなり、cache がどこにも作られない
 
 PR の ref に保存された古い cache は、7 日アクセスが無ければ GitHub が消すので放っておく。
 先に消すなら `gh cache delete --all --ref refs/pull/<N>/merge` で PR ごとに消す。

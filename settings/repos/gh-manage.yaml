@@ -39,6 +39,9 @@ labels:
   "risk: high":
     color: "d93f0b"
     description: "人のレビューが要る"
+  # tagpr がリリース PR に付ける
+  tagpr:
+    color: "ededed"
   # 過去の issue に付いている
   chore:
     color: "ededed"

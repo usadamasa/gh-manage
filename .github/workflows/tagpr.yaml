@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# リリース PR を作って自動でマージさせ、マージされたらタグと GitHub Release を作る。バージョンの決め方は README の「リリース」
+name: tagpr
+
+"on":
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tagpr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/actions/tagpr
+        with:
+          client-id: ${{ vars.TAGPR_CLIENT_ID }}
+          private-key: ${{ secrets.TAGPR_PRIVATE_KEY }}
+          auto-merge: true
