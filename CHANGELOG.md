@@ -1,0 +1,137 @@
+# Changelog
+
+## [v2026.1217.0](https://github.com/usadamasa/gh-manage/commits/v2026.1217.0) - 2026-12-17
+
+- step 1: go-template からスケルトンを移植する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/9
+- step 2: 設定 schema と base + overlay の合成 (render) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/10
+- step 3: live 状態の読み取りと snapshot by @usadamasa in https://github.com/usadamasa/gh-manage/pull/11
+- Go 1.27 と開発ツール､GitHub Actions の最新化 by @usadamasa in https://github.com/usadamasa/gh-manage/pull/13
+- step 4: plan (desired と live の差分) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/12
+- step 5: apply 前半 (repository 設定､リポジトリ作成､rulesets) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/14
+- apply: variables と secrets (Actions / Dependabot) を書き込む by @usadamasa in https://github.com/usadamasa/gh-manage/pull/15
+- ci: settings/ を GitHub に反映する workflow (PR plan / main apply / weekly drift) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/16
+- settings: agents-daemon を管理下に入れる (bootstrap の 1 リポジトリ目) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/17
+- settings: japanese-writer と go-arch-metrics を管理対象に加える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/18
+- plan の list / map 変更を YAML の diff で出す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/21
+- orm-discovery-mcp-go と twigpui を管理対象に追加する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/24
+- settings: orm-discovery-mcp-go へ tagpr の variable と secret を配布する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/25
+- plan の diff で live にだけあるキーを削除として出さない by @usadamasa in https://github.com/usadamasa/gh-manage/pull/26
+- plan の diff で rules の並び順の違いを出さない by @usadamasa in https://github.com/usadamasa/gh-manage/pull/27
+- managed_topic: 管理下のリポジトリに marker の topic を必ず付ける by @usadamasa in https://github.com/usadamasa/gh-manage/pull/28
+- settings: 残り 11 リポジトリを管理下に入れ、managed_topic を付ける by @usadamasa in https://github.com/usadamasa/gh-manage/pull/29
+- settings: acm-discovery に tagpr 用の variable と secret を宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/30
+- settings: tagpr の variable と secret を base に移し全リポジトリへ配布する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/31
+- workbench: 未登録の issue / PR を毎時 Project に追加する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/32
+- workbench: gh project の owner を @me で引く by @usadamasa in https://github.com/usadamasa/gh-manage/pull/34
+- workbench: gh project をやめて GraphQL で追加する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/35
+- workbench: usadamasa/workspace を Harness として追加する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/37
+- settings: workspace を管理下に入れる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/38
+- claude: bin/gh-manage を sandbox の excludedCommands に入れる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/39
+- settings: workspace の ruleset main で ci-status-check を必須にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/40
+- plan: from_env の環境変数が無くても plan を通す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/41
+- ci: GitHub Actions の固定を pinact から gh-actions-lock v0.2.0 へ移行する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/42
+- 開発ツールの管理を aqua から nix の devShell へ移す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/43
+- nix 移行の後始末 (spm-go の GOROOT、settings の Go、句読点) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/44
+- settings の JSON Schema を提供する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/46
+- feat: 管理しないが存在を前提にするリソースを data で宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/49
+- go-arch-metrics を 2026.1018.3 に上げ、spm-go を外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/51
+- go-arch-metrics を 2026.1018.4 に上げ、vulncheck を測り直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/52
+- 「schema」の用例を JSON Schema と Go の検証で書き分ける by @usadamasa in https://github.com/usadamasa/gh-manage/pull/53
+- nixpkgs を上げて go を 1.27.3 にする (GO-2026-6809) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/54
+- GH_AUTOMATION_TOKEN を private の 3 リポジトリへ配る by @usadamasa in https://github.com/usadamasa/gh-manage/pull/55
+- Dependabot で gomod・github-actions・nix を週次で更新する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/56
+- govulncheck を週次で定期実行する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/60
+- build(deps): Bump actions/upload-artifact from 7.0.1 to 7.0.2 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/58
+- build(deps): Bump golang.org/x/crypto from 0.57.0 to 0.58.0 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/59
+- build(deps): Bump github.com/cli/go-gh/v2 from 2.16.1 to 2.16.2 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/57
+- dotfile の ruleset に required status check ci-status-check を付ける by @usadamasa in https://github.com/usadamasa/gh-manage/pull/62
+- go.mod の toolchain を修正版の go1.27.3 にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/63
+- setup-nix を管理下リポジトリ共有の composite action にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/64
+- verify-actions-lock と tagpr を共有の composite action にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/69
+- topics の要素を topic の形式で検査する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/70
+- setup-nix に Nix store の cache を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/72
+- ci: pull_request の types に edited を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/73
+- build(deps): Bump go-arch-metrics from `2161896` to `19df3fd` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/75
+- build(deps): Bump github.com/cli/go-gh/v2 from 2.16.2 to 2.17.0 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/74
+- ci: pull_request の types から edited を外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/77
+- nixpkgs を go_1_26 = 1.26.10 の nixos-unstable (1c89083) へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/78
+- ci: verify-actions-lock の gh-actions-lock を v0.4.0 へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/82
+- docs: verify-actions-lock の版上げの注意を実態に合わせる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/83
+- docs: setup-nix の README から actions.lock の記述を消す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/84
+- acm-discovery を private のままにする理由を settings に書く by @usadamasa in https://github.com/usadamasa/gh-manage/pull/85
+- issue の label を管理対象に足し、agents-daemon の label を宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/86
+- settings: 共通ラベルを base.yaml に宣言して全リポジトリへ配る by @usadamasa in https://github.com/usadamasa/gh-manage/pull/87
+- settings: 使用中のラベルを宣言し、prune.labels を有効にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/88
+- settings: acm-discovery と twigpui の area: ラベルの色を揃える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/89
+- build(deps): Bump go.yaml.in/yaml/v3 from 3.0.5 to 3.0.6 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/79
+- build(deps): Bump Songmu/tagpr from 1.21.3 to 1.21.4 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/80
+- refactor: 外から参照されない internal/log と Config.ManagedTopic を消す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/90
+- build(deps): go-arch-metrics を 2026.1107.0 へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/91
+- agents-config に area ラベル 9 個を宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/92
+- build(deps): Bump nixpkgs from `1c89083` to `1d06008` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/94
+- build(deps): Bump Songmu/tagpr from 1.21.4 to 1.22.0 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/93
+- agents-daemon に Dependabot secret DEPENDABOT_AUTOMERGE_TOKEN を配布する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/95
+- Go を 1.27.4 に上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/96
+- build: go-arch-metrics を 2026.1111.0 に上げ、lint の analyze-modularity を --quiet にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/97
+- setup-nix の nix store cache を default branch でだけ保存し、PR をまたいで効かせる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/98
+- devShell の go を go.dev の配布バイナリにし、go-arch-metrics を上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/99
+- setup-nix に cache と devshell の input を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/100
+- 管理下リポジトリに tier の topic を宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/101
+- chore: flake の go-arch-metrics を 2026.1111.1 へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/102
+- japanese-writer に area: ラベルを宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/103
+- gh-manage の DEPENDABOT_AUTOMERGE_TOKEN を data に宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/104
+- PR のラベル同期を reusable workflow にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/105
+- agents-marketplace の main ruleset で ci-status-check を必須にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/107
+- docs: 記述と実態の食い違いを直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/108
+- fix: sync-pr-labels の job が CANCELLED で PR に残らないようにする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/112
+- build(deps): Bump go-arch-metrics from `2231dcd` to `75fe57a` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/115
+- build(deps): Bump nixpkgs from `1d06008` to `0490633` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/114
+- build(deps): Bump actions/create-github-app-token from 3.3.0 to 3.4.0 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/113
+- build(deps): Bump golang.org/x/crypto from 0.58.0 to 0.59.0 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/110
+- コメントから github-ops の skill 名を外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/116
+- docs: .golangci.yml の冒頭コメントから skill 名を外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/117
+- Workbench (Project 5) への自動追加の仕組みを外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/118
+- verify-actions-lock の README に GH_TOKEN の制約を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/120
+- agents-config のラベル宣言から area: capture を外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/121
+- CLAUDE.md から PR の作り方の利用者の値を消す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/122
+- CLAUDE.md・README・agents-config の area の表記とずれを直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/124
+- 半角カナの句読点と 120 桁を超える md の本文行を直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/125
+- テストの ptr ヘルパーを new(expr) に置き換える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/126
+- agents-marketplace に area ラベルを宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/127
+- agents-marketplace に CLAUDE_CODE_OAUTH_TOKEN を配る by @usadamasa in https://github.com/usadamasa/gh-manage/pull/128
+- feat: agents-marketplace に claude-review ラベルを宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/129
+- feat: agents-marketplace に claude-reviewed ラベルを宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/130
+- agents-marketplace の claude-review に pull_request_target を許す Actions policy を管理する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/131
+- Actions policy の中身を個別の GET で読む by @usadamasa in https://github.com/usadamasa/gh-manage/pull/133
+- feat: claude-review を composite action にし、レビュー後のラベルを risk: low / risk: high にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/132
+- feat: gh-manage 自身の PR でも claude-review を動かす by @usadamasa in https://github.com/usadamasa/gh-manage/pull/134
+- claude-review のコメントをバッジ・alert・表と隠しブロックの JSON で書く by @usadamasa in https://github.com/usadamasa/gh-manage/pull/136
+- flake.lock を上げて PR を作る composite action を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/139
+- docs: GH_AUTOMATION_TOKEN の使い道を actions/update-flake-lock へのリンクにする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/143
+- build(deps): Bump nixpkgs from `0490633` to `2786a2a` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/142
+- build(deps): Bump go-arch-metrics from `75fe57a` to `b4d0d2e` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/141
+- build(deps): Bump peter-evans/create-pull-request from 8.1.1 to 8.1.3 in /actions/update-flake-lock by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/140
+- claude-review: Claude の出力と verdict を環境変数でなくファイルで script へ渡す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/144
+- claude-review の prompt を CI で評価する workflow を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/146
+- claude-review: 知らない構文を誤りとせず、根拠の無い疑いを must にしない by @usadamasa in https://github.com/usadamasa/gh-manage/pull/145
+- orm-discovery-mcp-go に area: ラベル 10 個を宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/147
+- chore: orm-discovery-mcp-go の旧 backlog のラベルを宣言から外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/148
+- fix: setup-nix の nix-installer を固定し、Go を 1.27.5 に上げて CI を直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/154
+- feat: セキュリティ設定を settings の security で管理する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/155
+- feat: 公開リポジトリのセキュリティ設定を有効にし、usadamasa を管理下に入れる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/156
+- refactor: GitHub API の呼び出しを go-github に任せ、自前の endpoint と型を減らす by @usadamasa in https://github.com/usadamasa/gh-manage/pull/162
+- build(deps): Bump anthropics/claude-code-action from 1.0.290 to 1.0.296 in /actions/claude-review by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/166
+- build(deps): Bump golang.org/x/crypto from 0.59.0 to 0.61.0 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/165
+- build(deps): Bump github.com/cli/go-gh/v2 from 2.17.0 to 2.17.1 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/167
+- build(deps): Bump go-arch-metrics from `b4d0d2e` to `179a342` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/163
+- build(deps): Bump nixpkgs from `2786a2a` to `f13cc22` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/168
+- Dependabot で claude-code-action の更新を 1 本の PR にまとめる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/169
+- 全リポジトリの ruleset main に Copilot の自動コードレビューを足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/170
+- live から写した null を含む ruleset を apply で書き戻せるようにする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/171
+- twigpui の ruleset が plan で毎回差分にならないよう code_coverage を live に合わせる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/172
+- 使えない Copilot の自動コードレビューの rule を全リポジトリから外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/173
+- tier-1 のリポジトリで claude-review を使えるよう secret・ラベル・Actions policy を配る by @usadamasa in https://github.com/usadamasa/gh-manage/pull/174
+- claude-review の共通の固定パスと README を横展開の実例に合わせる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/175
+- agents-marketplace の tier を実態に合わせて tier-1 にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/176
+- feat: claude-review のバッジの色だけで判定と指摘の有無が分かるようにする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/177
+- ci: gh-manage の action をリリースタグで呼べるよう、マージのたびに calver のタグを付ける by @usadamasa in https://github.com/usadamasa/gh-manage/pull/178
