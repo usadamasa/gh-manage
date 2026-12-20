@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1220.1](https://github.com/usadamasa/gh-manage/compare/v2026.1220.0...v2026.1220.1) - 2026-12-20
+
+- agents-config の ruleset に admin の bypass が復活しないよう宣言から外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/182
+
 ## [v2026.1220.0](https://github.com/usadamasa/gh-manage/compare/v2026.1217.0...v2026.1220.0) - 2026-12-20
 
 - feat: plugin がコマンドを実行させる設定の変更を、claude-review の共通の固定パスで high にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/180
