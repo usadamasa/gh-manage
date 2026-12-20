@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1220.2](https://github.com/usadamasa/gh-manage/compare/v2026.1220.1...v2026.1220.2) - 2026-12-20
+
+- GitHub 側で足された ruleset の bypass を週次の drift で検知する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/184
+
 ## [v2026.1220.1](https://github.com/usadamasa/gh-manage/compare/v2026.1220.0...v2026.1220.1) - 2026-12-20
 
 - agents-config の ruleset に admin の bypass が復活しないよう宣言から外す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/182
