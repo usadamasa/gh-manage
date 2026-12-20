@@ -1,38 +1,11 @@
 # yaml-language-server: $schema=../schema.json
-# private。ruleset main は base に bypass_actors (admin) を足した形
+# private
 # GH_AUTOMATION_TOKEN は update-flake-lock の workflow が PR を作る PAT (private では Dependabot の nix が使えない)
 repository:
   description: 'Claude Code global configuration: skills, hooks, CLAUDE.md'
   visibility: private
 security: null
 topics: [tier-1]
-rulesets:
-  main:
-    bypass_actors:
-      - actor_id: 5
-        actor_type: RepositoryRole
-        bypass_mode: always
-    rules:
-      - type: deletion
-      - type: non_fast_forward
-      - type: pull_request
-        parameters:
-          allowed_merge_methods:
-            - merge
-          dismiss_stale_reviews_on_push: false
-          require_code_owner_review: false
-          require_extra_approval_for_unattributed_changes: true
-          require_last_push_approval: false
-          required_approving_review_count: 0
-          required_review_thread_resolution: false
-          required_reviewers: []
-      - type: required_status_checks
-        parameters:
-          do_not_enforce_on_create: false
-          required_status_checks:
-            - context: ci-status-check
-              integration_id: 15368
-          strict_required_status_checks_policy: false
 secrets:
   GH_AUTOMATION_TOKEN:
     from_env: GH_AUTOMATION_TOKEN
