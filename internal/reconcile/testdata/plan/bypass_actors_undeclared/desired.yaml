@@ -1,0 +1,5 @@
+# bypass_actors を書かなければ、live に actor があっても比べない
+rulesets:
+  main:
+    target: branch
+    enforcement: active

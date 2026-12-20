@@ -1,0 +1,14 @@
+# 空の宣言は「bypass を持たない」を表し、live に足された actor を差分にする
+rulesets:
+  added:
+    target: branch
+    enforcement: active
+    bypass_actors: []
+  none:
+    target: branch
+    enforcement: active
+    bypass_actors: []
+  not_returned:
+    target: branch
+    enforcement: active
+    bypass_actors: []

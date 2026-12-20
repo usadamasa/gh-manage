@@ -1,0 +1,8 @@
+rulesets:
+  main:
+    target: branch
+    enforcement: active
+    bypass_actors:
+      - actor_type: RepositoryRole
+        actor_id: 5
+        bypass_mode: always

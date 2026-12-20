@@ -48,6 +48,13 @@ func TestWrites(t *testing.T) {
 			want: []string{`PUT repos/o/r/rulesets/7 {"enforcement":"active","name":"main","rules":[{"type":"deletion"}],"target":"branch"}`},
 		},
 		{
+			name: "UpsertRuleset は空の bypass_actors を空配列で送る",
+			do: func(c *Client) error {
+				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", BypassActors: []config.BypassActor{}})
+			},
+			want: []string{`PUT repos/o/r/rulesets/7 {"bypass_actors":[],"enforcement":"active","name":"main","target":"branch"}`},
+		},
+		{
 			name: "UpsertRuleset は知らない type とキー、空のリストをそのまま送る",
 			do: func(c *Client) error {
 				return c.UpsertRuleset(context.Background(), "o", "r", "main", config.Ruleset{Target: "branch", Enforcement: "active", Rules: []config.Rule{
