@@ -14,6 +14,15 @@
 (^|/)\.mcp\.json$
 (^|/)settings[^/]*\.json$
 
+# Claude Code の plugin が、利用者の端末で実行するコマンドや接続先を決めるファイル (.mcp.json は上のパターンで当たる)。
+# 入れ子の plugin.json は version だけの変更も当たるため含めず、hook の script は置き場が任意なので入力で足す
+^\.claude-plugin/.*\.json$
+(^|/)hooks/hooks\.json$
+(^|/)monitors/monitors\.json$
+(^|/)\.lsp\.json$
+(^|/)bin/
+\.(mcpb|dxt)$
+
 # lockfile と依存の宣言
 (^|/)go\.(mod|sum)$
 (^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|flake\.lock|Cargo\.lock|uv\.lock)$

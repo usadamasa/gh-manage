@@ -62,7 +62,6 @@ jobs:
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           high-risk-paths: |
-            ^\.claude-plugin/
             ^plugins/[^/]+/hooks/
             ^plugins/[^/]+/scripts/
             ^plugins/harness/cmd/guard-

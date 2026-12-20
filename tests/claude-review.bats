@@ -129,8 +129,28 @@ review_json() {
   [ "$output" = "$(printf '%s\n' .go-arch-lint.yml sub/.go-arch-lint.yaml)" ]
 }
 
-@test "match-paths: 共通の固定パスはリポジトリ固有のディレクトリ (plugins/ の hook、.claude-plugin/) を含まない" {
-  run bash -c "printf '%s\n' plugins/harness/hooks/hooks.json .claude-plugin/marketplace.json scripts/validate.sh \
+@test "match-paths: Claude Code の plugin がコマンドの実行や接続先を決めるファイルは、ルートでも plugins/ の下でも当たる" {
+  local paths
+  paths=$(printf '%s\n' .claude-plugin/marketplace.json .claude-plugin/plugin.json .lsp.json bin/orm \
+    hooks/hooks.json monitors/monitors.json plugins/x/.lsp.json plugins/x/.mcp.json plugins/x/bin/tool \
+    plugins/x/hooks/hooks.json plugins/x/monitors/monitors.json servers/db.dxt servers/db.mcpb)
+  run "$REVIEW_DIR/match-paths.sh" "$REVIEW_DIR/high-risk-paths.txt" <<< "$paths"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$paths" ]
+}
+
+@test "match-paths: plugin の設定と名前が似ているだけのパスは当たらない" {
+  run bash -c "printf '%s\n' .claude-plugin/icon.png docs/a.lsp.json docs/monitors.md internal/monitors/monitor.go \
+    sbin/tool webhooks/hooks.json docs/mcpb.md \
+    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "match-paths: 置き場がリポジトリごとに違う script と、version だけの変更がある入れ子の plugin.json は含まない" {
+  run bash -c "printf '%s\n' scripts/validate.sh hooks/register.test.tsx plugins/x/.claude-plugin/plugin.json \
     | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
 
   [ "$status" -eq 0 ]
@@ -190,15 +210,15 @@ review_json() {
 }
 
 @test "prepare: EXTRA_HIGH_RISK_PATHS の改行区切りのパターンを共通の固定パスに足す" {
-  export EXTRA_HIGH_RISK_PATHS=$'# marketplace\n^\\.claude-plugin/\n^plugins/[^/]+/hooks/'
-  write_compare README.md .claude-plugin/marketplace.json plugins/harness/hooks/hooks.json \
+  export EXTRA_HIGH_RISK_PATHS=$'# marketplace\n^scripts/\n^plugins/harness/cmd/guard-'
+  write_compare README.md scripts/validate.sh plugins/harness/cmd/guard-bash/main.go \
     plugins/visuals/.claude-plugin/plugin.json .github/workflows/validate.yml
   write_diff 'diff --git a/README.md b/README.md'
   run "$REVIEW_DIR/prepare.sh"
 
   [ "$status" -eq 0 ]
-  [ "$(output_value forced-paths)" = "$(printf '%s\n' .claude-plugin/marketplace.json .github/workflows/validate.yml \
-    plugins/harness/hooks/hooks.json)" ]
+  [ "$(output_value forced-paths)" = "$(printf '%s\n' .github/workflows/validate.yml \
+    plugins/harness/cmd/guard-bash/main.go scripts/validate.sh)" ]
 }
 
 @test "prepare: EXTRA_HIGH_RISK_PATHS が正規表現として壊れていれば exit 非 0 (照合を飛ばして low 側へ通さない)" {
