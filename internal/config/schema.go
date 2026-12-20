@@ -101,11 +101,20 @@ type Security struct {
 
 // Ruleset is a repository ruleset. The map key in Settings.Rulesets is its name.
 type Ruleset struct {
-	Target       string        `yaml:"target" json:"target"`
-	Enforcement  string        `yaml:"enforcement" json:"enforcement"`
-	BypassActors []BypassActor `yaml:"bypass_actors,omitempty" json:"bypass_actors,omitempty"`
-	Conditions   *Conditions   `yaml:"conditions,omitempty" json:"conditions,omitempty"`
-	Rules        []Rule        `yaml:"rules,omitempty" json:"rules,omitempty"`
+	Target       string       `yaml:"target" json:"target"`
+	Enforcement  string       `yaml:"enforcement" json:"enforcement"`
+	BypassActors BypassActors `yaml:"bypass_actors,omitempty" json:"bypass_actors,omitzero"`
+	Conditions   *Conditions  `yaml:"conditions,omitempty" json:"conditions,omitempty"`
+	Rules        []Rule       `yaml:"rules,omitempty" json:"rules,omitempty"`
+}
+
+// BypassActors is the bypass_actors list of a ruleset.
+// nil は「宣言していない」、空の list は「bypass を持たない」を表す。
+type BypassActors []BypassActor
+
+// IsZero reports whether the list is undeclared. yaml の omitempty と json の omitzero が空の list を残すために見る。
+func (b BypassActors) IsZero() bool {
+	return b == nil
 }
 
 // BypassActor is an entry of bypass_actors in the rulesets API.

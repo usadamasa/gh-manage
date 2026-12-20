@@ -45,6 +45,8 @@ rulesets:
   main:
     target: branch
     enforcement: active
+    # 空で宣言し、GitHub 側で足された bypass を plan の差分にする。持たせるリポジトリは overlay に書く
+    bypass_actors: []
     conditions:
       ref_name:
         include:

@@ -43,7 +43,14 @@ secrets:
 	}
 }
 
+func setBypassActors(s *Settings, actors []BypassActor) {
+	rs := s.Rulesets["main"]
+	rs.BypassActors = actors
+	s.Rulesets["main"] = rs
+}
+
 func TestMinimize(t *testing.T) {
+	baseNoBypass := strings.Replace(testBase, "    conditions:\n", "    bypass_actors: []\n    conditions:\n", 1)
 	tests := []struct {
 		name string
 		base string
@@ -114,6 +121,25 @@ func TestMinimize(t *testing.T) {
 			base: testBase + "managed_topic: gh-managed\n",
 			live: func(s *Settings) { s.Topics = []string{"gh-managed"} },
 			want: "{}\n",
+		},
+		{
+			name: "base の空の bypass_actors は live も空なら書かない",
+			base: baseNoBypass,
+			live: func(s *Settings) { setBypassActors(s, []BypassActor{}) },
+			want: "{}\n",
+		},
+		{
+			name: "base の空の bypass_actors と違う live の actor は書く",
+			base: baseNoBypass,
+			live: func(s *Settings) {
+				setBypassActors(s, []BypassActor{{ActorID: new(int64(5)), ActorType: "RepositoryRole", BypassMode: "always"}})
+			},
+			want: "rulesets:\n  main:\n    bypass_actors:\n      - actor_id: 5\n        actor_type: RepositoryRole\n        bypass_mode: always\n",
+		},
+		{
+			name: "base に無い bypass_actors は live が空でも書く",
+			live: func(s *Settings) { setBypassActors(s, []BypassActor{}) },
+			want: "rulesets:\n  main:\n    bypass_actors: []\n",
 		},
 	}
 	for _, tt := range tests {

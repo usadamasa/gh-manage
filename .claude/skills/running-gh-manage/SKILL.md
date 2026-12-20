@@ -59,6 +59,8 @@ live を `settings/repos/<name>.yaml` に書き出す (管理下に入れると�
   live の topics に足した形が desired になるので、plan には marker の `+` 行だけが出る
 - ruleset と Actions policy の `rules` は `type` で対応付けて `parameters` を同じ規則で比べる。
   list 全体を宣言するので、live にだけある type は差分になる
+- ruleset の `bypass_actors: []` は「bypass を持たない」の宣言で、live に actor があれば差分になり、apply で消える。
+  キーを書かない ruleset では比べない
 - Actions policy は repository に直接置いたものだけを比べる。organization・enterprise から継承した policy は live に入らない
 - `security` は宣言したキーだけを比べる。CodeQL は有効か無効かだけを見て、言語の増減は差分にしない
 - list / map の update は YAML の diff で出す。old 側 (`--format json` の `old` も) は判定に使ったキーだけに絞るので、
