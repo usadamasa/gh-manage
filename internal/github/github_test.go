@@ -191,6 +191,7 @@ func TestFetchSettings(t *testing.T) {
 		"GET repos/o/r/private-vulnerability-reporting": {body: `{"enabled":true}`},
 		"GET repos/o/r/vulnerability-alerts":            {status: http.StatusNoContent},
 		"GET repos/o/r/automated-security-fixes":        {body: `{"enabled":true,"paused":false}`},
+		"GET repos/o/r/dependabot/runner-settings":      {body: `{"runner_type":"standard","runner_labels":[],"runner_group":null}`},
 		"GET repos/o/r/code-scanning/default-setup":     {body: `{"state":"configured","languages":["go"]}`},
 	})
 	got, err := c.FetchSettings(context.Background(), "o", "r")
@@ -198,6 +199,7 @@ func TestFetchSettings(t *testing.T) {
 		t.Fatalf("FetchSettings() error = %v", err)
 	}
 	want := &config.Settings{
+		DependabotRunner: "standard",
 		Repository: config.Repository{
 			Description:         new("desc"),
 			Visibility:          new("public"),
@@ -262,13 +264,14 @@ func nextPage(path string) map[string]string {
 // TestFetchSettings_Paginates checks that every list is read to its last page.
 func TestFetchSettings_Paginates(t *testing.T) {
 	responses := map[string]fakeResponse{
-		"GET repos/o/r":                          {body: `{"visibility":"private"}`},
-		"GET repos/o/r/vulnerability-alerts":     {status: http.StatusNoContent},
-		"GET repos/o/r/automated-security-fixes": {body: `{"enabled":true}`},
-		"GET repos/o/r/rulesets/1":               {body: `{"target":"branch","enforcement":"active"}`},
-		"GET repos/o/r/rulesets/2":               {body: `{"target":"tag","enforcement":"active"}`},
-		"GET repos/o/r/actions/policies/1":       {body: `{"enforcement":"active"}`},
-		"GET repos/o/r/actions/policies/2":       {body: `{"enforcement":"disabled"}`},
+		"GET repos/o/r":                            {body: `{"visibility":"private"}`},
+		"GET repos/o/r/vulnerability-alerts":       {status: http.StatusNoContent},
+		"GET repos/o/r/automated-security-fixes":   {body: `{"enabled":true}`},
+		"GET repos/o/r/dependabot/runner-settings": {body: `{"runner_type":"standard","runner_labels":[],"runner_group":null}`},
+		"GET repos/o/r/rulesets/1":                 {body: `{"target":"branch","enforcement":"active"}`},
+		"GET repos/o/r/rulesets/2":                 {body: `{"target":"tag","enforcement":"active"}`},
+		"GET repos/o/r/actions/policies/1":         {body: `{"enforcement":"active"}`},
+		"GET repos/o/r/actions/policies/2":         {body: `{"enforcement":"disabled"}`},
 	}
 	for _, l := range []struct{ path, perPage, page1, page2 string }{
 		{"rulesets", "100", `[{"id":1,"name":"a","source_type":"Repository"}]`, `[{"id":2,"name":"b","source_type":"Repository"}]`},
@@ -288,6 +291,7 @@ func TestFetchSettings_Paginates(t *testing.T) {
 		t.Fatalf("FetchSettings() error = %v", err)
 	}
 	want := &config.Settings{
+		DependabotRunner:  "standard",
 		Repository:        config.Repository{Visibility: new("private")},
 		Security:          config.Security{DependabotAlerts: new(true), DependabotSecurityUpdates: new(true)},
 		Rulesets:          map[string]config.Ruleset{"a": {Target: "branch", Enforcement: "active"}, "b": {Target: "tag", Enforcement: "active"}},
@@ -315,6 +319,7 @@ func TestFetchSettings_KeepsRules(t *testing.T) {
 		"GET repos/o/r":                               {body: `{"visibility":"private"}`},
 		"GET repos/o/r/vulnerability-alerts":          {status: http.StatusNoContent},
 		"GET repos/o/r/automated-security-fixes":      {body: `{"enabled":true}`},
+		"GET repos/o/r/dependabot/runner-settings":    {body: `{"runner_type":"standard","runner_labels":[],"runner_group":null}`},
 		"GET repos/o/r/rulesets?per_page=100":         {body: `[{"id":1,"name":"main","source_type":"Repository"}]`},
 		"GET repos/o/r/rulesets/1":                    {body: `{"target":"branch","enforcement":"active","rules":` + rules + `}`},
 		"GET repos/o/r/actions/policies?per_page=100": {body: `{"policies":[{"id":2,"name":"p","source_type":"Repository"}]}`},

@@ -9,6 +9,7 @@ Terraform のような state ファイルは持たず、毎回 GitHub API から
 | --- | --- |
 | 一般設定 | delete_branch_on_merge、wiki / projects / issues の有効・無効、merge 方式、visibility、description、topics |
 | セキュリティ設定 | secret scanning、push protection、private vulnerability reporting、Dependabot alerts / security updates、CodeQL の default setup |
+| Dependabot の runner | Dependabot のジョブを動かす runner (標準の GitHub-hosted runner か、ラベルで選ぶ runner) |
 | ruleset | default branch の保護 (削除・force push の禁止、PR 必須、required status checks) |
 | Actions policy | workflow を動かせるイベントと actor の制限 (workflow execution protections) |
 | variables / secrets | Actions の variable と secret、Dependabot の secret を指定したリポジトリへ配布 |
@@ -67,6 +68,7 @@ security:                   # true で有効、false で無効。private で使�
   dependabot_alerts: true
   dependabot_security_updates: true
   codeql_default_setup: true  # 言語は GitHub の自動検出に任せる
+dependabot_runner: standard # Dependabot のジョブを動かす runner。standard か runner のラベル 1 つ (ラベルは private だけ)
 rulesets:                   # キーが ruleset の名前。名前で upsert する
   main:
     target: branch

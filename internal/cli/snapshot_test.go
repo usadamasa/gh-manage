@@ -50,6 +50,7 @@ func (f fakeAPI) addRepo(name, repoJSON string) {
 	f[p+"/private-vulnerability-reporting"] = `{"enabled":false}`
 	f[p+"/vulnerability-alerts"] = `{}`
 	f[p+"/automated-security-fixes"] = `{"enabled":true,"paused":false}`
+	f[p+"/dependabot/runner-settings"] = `{"runner_type":"standard","runner_labels":[],"runner_group":null}`
 	f[p+"/code-scanning/default-setup"] = `{"state":"not-configured","languages":["go"]}`
 	f[p+"/actions/secrets/public-key"] = testPublicKey
 	f[p+"/dependabot/secrets/public-key"] = testPublicKey
@@ -121,6 +122,7 @@ security:
   dependabot_alerts: true
   dependabot_security_updates: true
   codeql_default_setup: false
+dependabot_runner: standard
 secrets:
   TOKEN:
     from_env: TOKEN
@@ -169,6 +171,7 @@ security:
   dependabot_alerts: true
   dependabot_security_updates: true
   codeql_default_setup: false
+dependabot_runner: standard
 secrets:
   TOKEN:
     from_env: TOKEN

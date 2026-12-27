@@ -18,11 +18,14 @@ type Settings struct {
 	Data  Data  `yaml:"data,omitempty"`
 	// ManagedTopic is a topic every managed repository carries so that they can be told apart on GitHub.
 	// plan が desired の topics に足す (topics を宣言していなければ live の topics に足す)。render には出ない。
-	ManagedTopic string             `yaml:"managed_topic,omitempty"`
-	Repository   Repository         `yaml:"repository,omitempty"`
-	Topics       []string           `yaml:"topics,omitempty"`
-	Security     Security           `yaml:"security,omitempty"`
-	Rulesets     map[string]Ruleset `yaml:"rulesets,omitempty"`
+	ManagedTopic string     `yaml:"managed_topic,omitempty"`
+	Repository   Repository `yaml:"repository,omitempty"`
+	Topics       []string   `yaml:"topics,omitempty"`
+	Security     Security   `yaml:"security,omitempty"`
+	// DependabotRunner は Dependabot のジョブを動かす runner。DependabotRunnerStandard か、runner のラベル 1 つ。
+	// 空は「宣言していない」を表し、plan で比べない。
+	DependabotRunner string             `yaml:"dependabot_runner,omitempty"`
+	Rulesets         map[string]Ruleset `yaml:"rulesets,omitempty"`
 	// ActionsPolicies は repository の Actions policy (workflow execution protections)。キーが policy の名前。
 	ActionsPolicies   map[string]ActionsPolicy `yaml:"actions_policies,omitempty"`
 	Variables         Variables                `yaml:"variables,omitempty"`
@@ -31,6 +34,9 @@ type Settings struct {
 	// Labels は nil (キーを書いていない) なら plan で比べない。既定ラベルの notice を全リポジトリに出さないため。
 	Labels map[string]Label `yaml:"labels,omitempty"`
 }
+
+// DependabotRunnerStandard is the DependabotRunner of repositories that use the standard GitHub-hosted runners.
+const DependabotRunnerStandard = "standard"
 
 // Prune decides, per kind, whether resources that are not declared are deleted. Default false.
 type Prune struct {
@@ -310,6 +316,7 @@ func (s *Settings) validate() error {
 	}
 	errs = append(errs, validateRepository(s.Repository)...)
 	errs = append(errs, validateSecurity(s.Security, s.Repository.Visibility)...)
+	errs = append(errs, validateDependabotRunner(s.DependabotRunner, s.Repository.Visibility)...)
 	errs = append(errs, validateVariables(s.Variables)...)
 	errs = append(errs, validateSecrets("secrets", s.Secrets)...)
 	errs = append(errs, validateSecrets("dependabot_secrets", s.DependabotSecrets)...)
@@ -396,6 +403,17 @@ func validateSecurity(s Security, visibility *string) []error {
 		}
 	}
 	return errs
+}
+
+// validateDependabotRunner rejects a runner label on public repositories, where GitHub always uses the standard runners.
+func validateDependabotRunner(runner string, visibility *string) []error {
+	if strings.TrimSpace(runner) != runner {
+		return []error{fmt.Errorf("dependabot_runner: %q は前後の空白を除いて書く", runner)}
+	}
+	if runner != "" && runner != DependabotRunnerStandard && visibility != nil && *visibility == "public" {
+		return []error{fmt.Errorf("dependabot_runner: ラベル %q の runner は public のリポジトリでは使えない。%s にする", runner, DependabotRunnerStandard)}
+	}
+	return nil
 }
 
 func validateVariables(vars Variables) []error {

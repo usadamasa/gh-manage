@@ -13,6 +13,11 @@
     },
     "repository": { "$ref": "#/definitions/repository" },
     "security": { "$ref": "#/definitions/security" },
+    "dependabot_runner": {
+      "description": "Dependabot のジョブを動かす runner。standard (GitHub-hosted) か、runner のラベル 1 つ。ラベルは private のリポジトリだけで使える。",
+      "type": ["string", "null"],
+      "pattern": "^(\\S(.*\\S)?)?$"
+    },
     "topics": {
       "type": ["array", "null"],
       "items": { "$ref": "#/definitions/topic" }

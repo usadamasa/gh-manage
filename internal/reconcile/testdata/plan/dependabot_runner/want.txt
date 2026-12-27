@@ -1,0 +1,2 @@
+dependabot_runner:
+  ~ update dependabot_runner: "dependabot" -> "standard"

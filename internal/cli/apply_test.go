@@ -179,6 +179,16 @@ func TestApplyCmd(t *testing.T) {
 			wantOut:   "~ update security.codeql_default_setup: false -> true",
 		},
 		{
+			name: "dependabot_runner が違えば書く",
+			files: map[string]string{
+				"base.yaml":    "dependabot_runner: my-runner\n",
+				"repos/p.yaml": "{}\n",
+			},
+			args:      []string{"--yes"},
+			wantCalls: []string{`PUT repos/o/p/dependabot/runner-settings {"runner_labels":["my-runner"],"runner_type":"labeled"}`},
+			wantOut:   `~ update dependabot_runner: "standard" -> "my-runner"`,
+		},
+		{
 			name: "prune.secrets なら宣言していない secret を消す",
 			files: map[string]string{
 				"base.yaml":    "prune:\n  secrets: true\n",

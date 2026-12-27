@@ -30,6 +30,7 @@ const (
 	ActUpsertLabel         ActionOp = "upsert_label"
 	ActDeleteLabel         ActionOp = "delete_label"
 	ActUpdateSecurity      ActionOp = "update_security"
+	ActSetDependabotRunner ActionOp = "set_dependabot_runner"
 )
 
 // Kinds as they appear in Change.Kind (and Action.Kind for secrets).
@@ -39,6 +40,7 @@ const (
 	KindLabel            = "label"
 	KindActionsPolicy    = "actions_policy"
 	KindSecurity         = "security"
+	KindDependabotRunner = "dependabot_runner"
 )
 
 // Action is one write to GitHub. 使うフィールドは Op で決まる。
@@ -52,7 +54,7 @@ type Action struct {
 	Ruleset       config.Ruleset       // ActUpsertRuleset
 	ActionsPolicy config.ActionsPolicy // ActUpsertActionsPolicy
 	Label         config.Label         // ActUpsertLabel
-	Value         string               // ActCreateVariable / ActUpdateVariable
+	Value         string               // ActCreateVariable / ActUpdateVariable / ActSetDependabotRunner
 	Kind          string               // ActPutSecret / ActDeleteSecret: KindSecret or KindDependabotSecret
 	Secret        config.Secret        // ActPutSecret
 	Security      config.Security      // ActUpdateSecurity: nil のキーは書かない
@@ -112,6 +114,9 @@ func Actions(p RepoPlan, desired *config.Settings) ([]Action, error) {
 	acts = append(acts, secretActions(KindSecret, p.Changes, desired.Secrets)...)
 	acts = append(acts, secretActions(KindDependabotSecret, p.Changes, desired.DependabotSecrets)...)
 	acts = append(acts, labelActions(p.Changes, desired.Labels)...)
+	if slices.ContainsFunc(p.Changes, func(c Change) bool { return c.Kind == KindDependabotRunner }) {
+		acts = append(acts, dependabotRunnerActions(desired.DependabotRunner)...)
+	}
 	return append(acts, securityActions(changedSecurity(p.Changes, desired.Security))...), nil
 }
 
@@ -134,6 +139,14 @@ func securityActions(sec config.Security) []Action {
 		return nil
 	}
 	return []Action{{Op: ActUpdateSecurity, Security: sec}}
+}
+
+// dependabotRunnerActions sets the runner of Dependabot. 空 (宣言していない) なら何も書かない。
+func dependabotRunnerActions(runner string) []Action {
+	if runner == "" {
+		return nil
+	}
+	return []Action{{Op: ActSetDependabotRunner, Value: runner}}
 }
 
 // labelActions writes each changed label once with its whole declaration, and deletes the pruned ones.
@@ -196,6 +209,7 @@ func createActions(desired *config.Settings) ([]Action, error) {
 	for _, name := range sortedKeys(desired.Labels) {
 		acts = append(acts, Action{Op: ActUpsertLabel, Name: name, Label: desired.Labels[name]})
 	}
+	acts = append(acts, dependabotRunnerActions(desired.DependabotRunner)...)
 	// 作った直後は CodeQL の対象の言語が無い。コードが入った後の plan で差分になる
 	sec := desired.Security
 	sec.CodeQLDefaultSetup = nil
