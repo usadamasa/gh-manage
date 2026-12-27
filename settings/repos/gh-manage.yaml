@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=../schema.json
 # repository と rulesets は base のまま。allowed_merge_methods は base の merge だけに合わせる (bootstrap の drift 修正)
 # GH_MANAGE_TOKEN は gh-manage 自身の workflow が使う secret で、値は手で置く (docs/setup-token.md)。
-# GH_AUTOMATION_TOKEN、DEPENDABOT_AUTOMERGE_TOKEN、CLAUDE_CODE_OAUTH_TOKEN は他のリポジトリへ配る値の置き場で、
-# gh-manage 自身へは配らない。どれも配布物ではないので data にする。
+# GH_AUTOMATION_TOKEN、DEPENDABOT_AUTOMERGE_TOKEN、CLAUDE_CODE_OAUTH_TOKEN は配布する値の置き場。
+# どれも gh-manage の Actions secret としては配布物ではないので data にする。
+# DEPENDABOT_AUTOMERGE_TOKEN は、base の dependabot_secrets が gh-manage にも Dependabot secret として配る。
 # CLAUDE_CODE_OAUTH_TOKEN は gh-manage 自身の claude-review.yaml もそのまま読む
 data:
   secrets:
