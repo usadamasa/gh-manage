@@ -62,6 +62,7 @@ func Plan(repo string, desired, live *config.Settings) RepoPlan {
 	p.compareFields("repository", desired.Repository, live.Repository)
 	p.planTopics(desiredTopics(desired, live.Topics), live.Topics)
 	p.planSecurity(desired.Security, live.Security)
+	p.planDependabotRunner(desired.DependabotRunner, live.DependabotRunner)
 	p.planRulesets(desired, live)
 	p.planActionsPolicies(desired, live)
 	p.planVariables(desired, live)
@@ -117,6 +118,13 @@ func (p *RepoPlan) planSecurity(desired, live config.Security) {
 		p.Notices = append(p.Notices, "security.codeql_default_setup は CodeQL の対象の言語が無いので比べない")
 	}
 	p.compareFields(KindSecurity, desired, live)
+}
+
+// planDependabotRunner compares the runner of Dependabot. 宣言していなければ比べない。
+func (p *RepoPlan) planDependabotRunner(desired, live string) {
+	if desired != "" && desired != live {
+		p.add(Change{Op: OpUpdate, Kind: KindDependabotRunner, Old: live, New: desired})
+	}
 }
 
 // compareFields compares only the fields declared (non-nil) in desired.

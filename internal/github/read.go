@@ -52,6 +52,7 @@ func (c *Client) FetchSettings(ctx context.Context, owner, name string) (*config
 	steps := []func() error{
 		func() error { return c.readRepository(ctx, owner, name, s) },
 		func() error { return c.readSecurity(ctx, owner, name, s) },
+		func() (err error) { s.DependabotRunner, err = c.readDependabotRunner(ctx, owner, name); return err },
 		func() error { return c.readRulesets(ctx, owner, name, s) },
 		func() error { return c.readActionsPolicies(ctx, owner, name, s) },
 		func() error { return c.readVariables(ctx, owner, name, s) },

@@ -41,6 +41,9 @@ security:
   dependabot_alerts: true
   dependabot_security_updates: true
   codeql_default_setup: true
+# Dependabot のジョブを動かす runner。ラベル付きの runner にすると、該当する runner が無いリポジトリでは
+# ジョブが 24 時間待って取り消され、更新の PR が出ない
+dependabot_runner: standard
 rulesets:
   main:
     target: branch

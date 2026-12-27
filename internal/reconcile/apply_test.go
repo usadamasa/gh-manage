@@ -52,6 +52,9 @@ func (f *fakeGitHub) run(t *testing.T, acts []Action) {
 			delete(f.live.ActionsPolicies, a.Name)
 		case ActUpsertLabel, ActDeleteLabel:
 			f.runLabel(a)
+		case ActSetDependabotRunner:
+			f.calls = append(f.calls, "dependabot_runner "+a.Value)
+			f.live.DependabotRunner = a.Value
 		case ActUpdateSecurity:
 			b, _ := json.Marshal(a.Security)
 			f.calls = append(f.calls, "security "+string(b))
@@ -124,6 +127,7 @@ func TestApply_Converges(t *testing.T) {
 		"repository", "rulesets", "prune", "topics", "create_repo", "no_change", "values",
 		"managed_topic", "managed_topic_declared", "create_managed", "labels", "labels_prune", "labels_undeclared",
 		"actions_policies", "actions_policies_prune", "security", "security_codeql_unavailable", "create_security",
+		"dependabot_runner", "dependabot_runner_undeclared", "create_dependabot_runner",
 	}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {

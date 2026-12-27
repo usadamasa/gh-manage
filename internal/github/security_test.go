@@ -21,6 +21,7 @@ func emptyRepo() map[string]fakeResponse {
 		"GET repos/o/r/actions/secrets?per_page=100":    {body: `{"secrets":[]}`},
 		"GET repos/o/r/dependabot/secrets?per_page=100": {body: `{"secrets":[]}`},
 		"GET repos/o/r/labels?per_page=100":             {body: `[]`},
+		"GET repos/o/r/dependabot/runner-settings":      {body: `{"runner_type":"standard","runner_labels":[],"runner_group":null}`},
 	}
 }
 

@@ -253,6 +253,14 @@ security:
 			},
 		},
 		{
+			name:    "dependabot_runner は private なら runner のラベルを書ける",
+			overlay: "repository:\n  visibility: private\ndependabot_runner: my-runner\n",
+			want: func(s *Settings) {
+				s.Repository.Visibility = new("private")
+				s.DependabotRunner = "my-runner"
+			},
+		},
+		{
 			name:    "variable は from_env でも書ける",
 			overlay: "variables:\n  CLIENT_ID:\n    from_env: TAGPR_CLIENT_ID\n",
 			want:    func(s *Settings) { s.Variables = Variables{"CLIENT_ID": {FromEnv: "TAGPR_CLIENT_ID"}} },
@@ -315,6 +323,8 @@ func TestRender_ValidationErrors(t *testing.T) {
 		{"rule の type が空", "rulesets:\n  main:\n    rules:\n      - parameters: {}\n", "type"},
 		{"ruleset の target が無い", "rulesets:\n  other:\n    enforcement: active\n", "other"},
 		{"managed_topic が topic の命名規則から外れる", "managed_topic: \"Managed Topic\"\n", "managed_topic"},
+		{"dependabot_runner の前後の空白", "dependabot_runner: \" standard\"\n", "dependabot_runner:"},
+		{"public の dependabot_runner にラベル", "repository:\n  visibility: public\ndependabot_runner: my-runner\n", "dependabot_runner:"},
 		{"private の secret_scanning", `repository:
   visibility: private
 security:

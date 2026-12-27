@@ -1,7 +1,7 @@
 // Package github is the only place that talks to the GitHub REST API.
 //
-// 呼び出しは go-github のメソッドを使う。rules と repository の読み書きだけは、go-github の型が知らないキーを
-// 落とすので、config の型のまま Client.do で送受信する。
+// 呼び出しは go-github のメソッドを使う。rules と repository の読み書きは go-github の型が知らないキーを落とし、
+// Dependabot の runner の設定は go-github にメソッドが無いので、Client.do で送受信する。
 package github
 
 import (

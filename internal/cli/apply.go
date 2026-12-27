@@ -202,6 +202,8 @@ func (x executor) execute(ctx context.Context, repo string, a reconcile.Action) 
 		return c.DeleteLabel(ctx, owner, repo, a.Name)
 	case reconcile.ActUpdateSecurity:
 		return c.UpdateSecurity(ctx, owner, repo, a.Security)
+	case reconcile.ActSetDependabotRunner:
+		return c.SetDependabotRunner(ctx, owner, repo, a.Value)
 	default:
 		return fmt.Errorf("unknown action %q", a.Op)
 	}
