@@ -4,6 +4,7 @@
 
 - build(deps): Bump actions/create-github-app-token from 3.4.0 to 3.5.0 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/210
 - build(deps): Bump go-arch-metrics from `179a342` to `97f310f` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/209
+- build(deps): Bump Songmu/tagpr from 1.22.0 to 1.22.1 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/211
 
 ## [v2026.1227.8](https://github.com/usadamasa/gh-manage/compare/v2026.1227.7...v2026.1227.8) - 2026-12-27
 
