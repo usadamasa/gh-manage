@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1227.2](https://github.com/usadamasa/gh-manage/compare/v2026.1227.1...v2026.1227.2) - 2026-12-27
+
+- claude-review を上限の回数で止める by @usadamasa in https://github.com/usadamasa/gh-manage/pull/195
+
 ## [v2026.1227.1](https://github.com/usadamasa/gh-manage/compare/v2026.1227.0...v2026.1227.1) - 2026-12-27
 
 - Dependabot の runner を settings で管理し、workspace の Dependabot を動かす by @usadamasa in https://github.com/usadamasa/gh-manage/pull/193
