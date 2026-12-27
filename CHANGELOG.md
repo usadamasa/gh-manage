@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1227.5](https://github.com/usadamasa/gh-manage/compare/v2026.1227.4...v2026.1227.5) - 2026-12-27
+
+- ci: 低リスクの Dependabot PR に auto-merge を予約する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/201
+
 ## [v2026.1227.4](https://github.com/usadamasa/gh-manage/compare/v2026.1227.3...v2026.1227.4) - 2026-12-27
 
 - settings: go-arch-metrics の main に ci-status-check を必須にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/199
