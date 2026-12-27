@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=../schema.json
-# プロフィールの README だけを置くリポジトリ。CI が無いので required_status_checks は付けず、tagpr の variable と secret も配らない
+# プロフィールの README だけを置くリポジトリ。CI が無いので required_status_checks は付けず、tagpr の variable と secret も配らない。
+# Dependabot も使わないので dependabot_secrets も外す
 topics: [tier-3]
 rulesets:
   main:
@@ -19,3 +20,4 @@ rulesets:
           required_reviewers: []
 variables: null
 secrets: null
+dependabot_secrets: null

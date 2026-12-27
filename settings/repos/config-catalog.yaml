@@ -18,3 +18,5 @@ rulesets:
           required_approving_review_count: 0
           required_review_thread_resolution: false
           required_reviewers: []
+# Dependabot を使わないので、base の PAT を配らない
+dependabot_secrets: null

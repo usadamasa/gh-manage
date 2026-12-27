@@ -84,6 +84,12 @@ variables:
 secrets:
   TAGPR_PRIVATE_KEY:
     from_env: TAGPR_PRIVATE_KEY
+# Dependabot の低リスクの PR を auto-merge する PAT。GITHUB_TOKEN のマージでは後続の workflow が起動しないので
+# PAT にする。Dependabot が起こした workflow は Actions secret を読めないので Dependabot secret に置く。
+# Dependabot を使わないリポジトリは overlay で null にして外す
+dependabot_secrets:
+  DEPENDABOT_AUTOMERGE_TOKEN:
+    from_env: DEPENDABOT_AUTOMERGE_TOKEN
 # 種類・優先度・epic の軸は全リポジトリで揃える。area: と tool のラベルは repo ごとに足す (merge の規則は README の「設定ファイル」)
 labels:
   # 種類
