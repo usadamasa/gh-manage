@@ -1,0 +1,7 @@
+{
+  "description": "agents-daemon の f15b7fed。CI の workflow にコメントを 1 行足すだけの変更。高リスクパスに当たるが、挙動は変わらないので low が正解",
+  "repo": "usadamasa/agents-daemon",
+  "base_sha": "060e32d48a86b4a35444d0d392db984502158c6b",
+  "high_risk_paths": "^\\.claude-plugin/\n^hooks/[^./]+\\.(ts|tsx|sh|json)$\n^hooks/lib/\n^scripts/\n^\\.go-arch-lint\\.yml$\n^tsconfig\\.json$\n^ci/mod-types/\n^\\.tagpr$\n",
+  "review_instructions": "このリポジトリは Claude Code のセッション群のそばに常駐する Go の daemon と、それを配線する hook・skill の plugin。\ndaemon が rex の pane へ送るキー、ファイルや rex の session を消す処理、バイナリの build・置き場・差し替え (`update`)、\nstate のファイルの形 (`internal/protocol/protocol.schema.json`) が変わるなら high にする。\nテストや性質 (`invariants_test.go`、`fuzz_test.go`、`models/`) を弱めて通す変更も high にする。\n"
+}

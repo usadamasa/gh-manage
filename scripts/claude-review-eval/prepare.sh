@@ -5,7 +5,7 @@
 #
 # 入力 (env): CASE_DIR (case.json と pr.diff を持つ)、ACTION_DIR (信頼できる actions/claude-review)、
 #             PROMPT_FILE (評価する prompt.md)、WORK_DIR (絶対パス)、GITHUB_OUTPUT
-# 出力 (GITHUB_OUTPUT): actions/claude-review/prepare.sh と同じ (call-claude、skip-reason、forced-paths、prompt、schema)
+# 出力 (GITHUB_OUTPUT): actions/claude-review/prepare.sh と同じ (call-claude、skip-reason、forced-paths、high-risk-paths、prompt、schema)
 set -euo pipefail
 
 : "${CASE_DIR:?}" "${ACTION_DIR:?}" "${PROMPT_FILE:?}" "${WORK_DIR:?}" "${GITHUB_OUTPUT:?}"

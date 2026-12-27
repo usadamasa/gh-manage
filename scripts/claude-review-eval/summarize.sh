@@ -22,8 +22,9 @@ jq -s -r --arg case_name "$CASE_NAME" --arg prompt_ref "$PROMPT_REF" '
     "| --- | --- |",
     ($runs | group_by(.label) | map("| \(.[0].label) | \(length) |") | .[]),
     "",
-    "### 指摘",
+    "### リスクと指摘",
     "",
     ($runs[] | "- run \(.run): \(.label) (outcome \(.outcome), num_turns \(.num_turns // "-"))",
+      (if .risk == null then empty else "  - risk \(.risk): \(.risk_reason // "-" | gsub("\n"; " "))" end),
       (.findings[] | "  - \(.severity) `\(.path)\(if .line == null then "" else ":\(.line)" end)` \(.problem | gsub("\n"; " "))"))
 ' "$@"

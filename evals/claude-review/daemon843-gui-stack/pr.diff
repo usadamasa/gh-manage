@@ -1,0 +1,646 @@
+diff --git a/gui/frontend/scripts/judge-page.mjs b/gui/frontend/scripts/judge-page.mjs
+index f4638e6e..3a0e84dd 100644
+--- a/gui/frontend/scripts/judge-page.mjs
++++ b/gui/frontend/scripts/judge-page.mjs
+@@ -55,7 +55,7 @@ function view(s, labels) {
+   );
+   return {
+     box: [Math.round(x0), Math.round(y0), Math.round(w), Math.round(h)],
+-    frames: s.boxes.map((f) => [f.x - f.width / 2, f.y - f.height / 2, f.width, f.height].map(Math.round)),
++    frames: [...s.boxes, ...(s.stacks ?? [])].map((f) => [f.x - f.width / 2, f.y - f.height / 2, f.width, f.height].map(Math.round)),
+     nodes: Object.entries(s.pos).map(([k, p]) => [Math.round(p.x - NODE_W / 2), Math.round(p.y - NODE_H / 2), labels.get(k)]),
+     paths: s.edges.map((e, i) => jumpPath(e.points, jumps[i], JUMP_R)),
+   };
+diff --git a/gui/frontend/src/app.js b/gui/frontend/src/app.js
+index 4149890b..c0cc93a8 100644
+--- a/gui/frontend/src/app.js
++++ b/gui/frontend/src/app.js
+@@ -387,8 +387,13 @@ function renderGraph() {
+ // view は折り返しを選ぶための見える領域 (layout)。
+ function renderLinked(canvas, tree, tones, links, depth, graph, highlight, view) {
+   const connected = tree.nodes;
+-  const { pos, boxes, edges: spread, width, height } = scene(tree, links, depth, view);
++  const chain = chainEdges(graph);
++  const onChain = (l) => chain.has(`${l.before}\u0000${l.after}`);
++  // 最長の鎖の辺は色が違うので、ほかの辺と 1 本の線に束ねないよう lane で分ける。
++  const laned = links.map((l) => ({ ...l, lane: onChain(l) ? "chain" : "" }));
++  const { pos, boxes, edges: spread, stacks, width, height } = scene(tree, laned, depth, view);
+   renderFrames(canvas, tree.frames, tones, boxes);
++  renderStacks(canvas, stacks);
+ 
+   const svg = document.createElementNS(SVG, "svg");
+   svg.setAttribute("class", "edges");
+@@ -398,13 +403,12 @@ function renderLinked(canvas, tree, tones, links, depth, graph, highlight, view)
+   defs.append(arrowMarker("arrow", ""), arrowMarker("arrow-chain", "chain"));
+   svg.append(defs);
+ 
+-  const chain = chainEdges(graph);
+   const jumps = findJumps(spread.map((l) => l.points), { radius: JUMP_R, margin: JUMP_MARGIN });
++  const hintOf = (l) => (l.kind === "folded" ? foldedHint(l) : (l.edge?.note ?? ""));
+   spread.forEach((l, i) => {
+-    const onChain = chain.has(`${l.before}\u0000${l.after}`);
+-    const cls = [l.kind === "task" ? "" : l.kind, onChain ? "chain" : ""].filter(Boolean).join(" ");
+-    const hint = l.kind === "folded" ? foldedHint(l) : (l.edge?.note ?? "");
+-    svg.append(edgePath(jumpPath(l.points, jumps[i], JUMP_R), cls, onChain ? "arrow-chain" : "arrow", hint));
++    const cls = [l.kind === "task" ? "" : l.kind, l.lane].filter(Boolean).join(" ");
++    const hint = [...new Set((l.links ?? [l]).map(hintOf).filter(Boolean))].join("\n");
++    svg.append(edgePath(jumpPath(l.points, jumps[i], JUMP_R), cls, l.lane === "chain" ? "arrow-chain" : "arrow", hint));
+   });
+   canvas.append(svg);
+ 
+@@ -423,6 +427,19 @@ function toneClass(tones, rex) {
+   return tones.has(rex) ? ` tone-${tones.get(rex)}` : "";
+ }
+ 
++// renderStacks は縦に積んだ列を囲む枠を描く。線は列に 1 本なので、枠で列のどのカードの線かを示す。
++function renderStacks(canvas, stacks) {
++  for (const st of stacks) {
++    const box = document.createElement("div");
++    box.className = "stack";
++    box.style.left = `${Math.round(st.x - st.width / 2)}px`;
++    box.style.top = `${Math.round(st.y - st.height / 2)}px`;
++    box.style.width = `${Math.round(st.width)}px`;
++    box.style.height = `${Math.round(st.height)}px`;
++    canvas.append(box);
++  }
++}
++
+ // renderFrames は線のある図の枠 (session は h2、window は h3 の見出し) を dagre の矩形に描く。親の枠を先に描き、
+ // 子の枠が上に重なる。
+ function renderFrames(canvas, frames, tones, boxes) {
+diff --git a/gui/frontend/src/column.js b/gui/frontend/src/column.js
+index f19f9ab8..a0fce9a9 100644
+--- a/gui/frontend/src/column.js
++++ b/gui/frontend/src/column.js
+@@ -3,7 +3,8 @@
+ // 辺の無いノードも依存図の側へ引き入れる (frameTree)。
+ // 並び順はバイナリの column_order が持ち、ここは見えているノードを分けてその順に並べるだけにする。
+ 
+-const ENDED =new Set(["exited", "completed"]);
++// ENDED は終わったノードの state。
++export const ENDED = new Set(["exited", "completed"]);
+ 
+ // partition は nodes を辺の端にあるもの (connected、受け取った順) と、辺の無い動いているもの (free)、辺の無い
+ // 終わったもの (ended) に分ける。辺のある終わったノードは線の端を残すため connected に入る。free と ended は
+diff --git a/gui/frontend/src/layout.js b/gui/frontend/src/layout.js
+index 0a295d26..a0e770b4 100644
+--- a/gui/frontend/src/layout.js
++++ b/gui/frontend/src/layout.js
+@@ -1,6 +1,7 @@
+ // 線のある図の配置。dagre で箱と枠と辺の経路を決める。段はバイナリが数えた depth をそのまま使う。
+ import * as dagre from "./vendor/dagre.esm.js";
+ import { fitEdges, spreadPorts } from "./ports.js";
++import { cut, fanGroups } from "./stacks.js";
+ 
+ export const NODE_W = 240;
+ export const NODE_H = 72;
+@@ -11,6 +12,11 @@ const GAP_Y = 44;
+ // FRAME_PAD は枠をまたぐ辺を枠の線から真っすぐ伸ばす長さ。実アプリで、段の間 (辺のラベル用に倍にした段の 1 つ分、
+ // GAP_Y / 2) の半分では曲がり点が枠の線に近く見えたので、それより 2px 長くする。
+ export const FRAME_PAD = GAP_Y / 4 + 2;
++// STACK_PAD は積んだ列の縁とカードの間、カードどうしの間の余白。MAX_STACK は 1 列に積む数の上限で、描き直しのたびに
++// 試す配置の数を抑える。STACK_GAIN は積むのに要る拡大率の伸び。
++const STACK_PAD = 8;
++const MAX_STACK = 5;
++const STACK_GAIN = 1.1;
+ 
+ // rankByDepth はバイナリの段 (前提をたどった最長の深さ、根が 0。完了を隠す図では folded で数え直したもの) を
+ // そのまま段にする ranker。dagre の組み込みの
+@@ -288,21 +294,37 @@ function pairCrossings(g, left, right) {
+ // 沈めない配置を選んだ)。
+ // view (見える領域の { width, height } と、図の下に並ぶ枠の高さ below) を渡すと、つながらない区切りを折り返して
+ // (foldLone)、全体表示の拡大率がいちばん大きくなる並びを選ぶ。同じ拡大率なら折り返さず、次に行の少ないほうを採る。
++// それでも 100% で収まらなければ、同じノードだけを待たせるノードを縦に積む (stacks.js)。積むと同じ高さが同じ深さを
++// 表さなくなるので、拡大率が STACK_GAIN 倍以上になるときだけ選ぶ。積むと幅が縮むので、区切りの折り返しを選び直す。
+ export function layout(tree, links, depth, view) {
+   const flat = sinkFlanked(tree, links, depth);
+   if (!view) return flat.placed;
+   const zoom = (p) => Math.min(1, view.width / p.width, view.height / (p.height + (view.below ?? 0)));
+-  let best = flat.placed;
++  const better = (a, b) => (zoom(b.placed) > zoom(a.placed) ? b : a);
+   const units = loneUnits(tree, links);
+   const most = Math.max(0, ...[...units.values()].map((us) => us.length));
+-  let rows = 0;
+-  for (let per = most; per > 0 && zoom(flat.placed) < 1; per--) {
+-    if (Math.ceil(most / per) === rows) continue;
+-    rows = Math.ceil(most / per);
+-    const folded = place(tree, links, foldLone(tree, flat.depth, units, per));
+-    if (zoom(folded) > zoom(best)) best = { ...folded, folded: true };
++  // foldBest は from から、つながらない区切りを折り返した並びのうちいちばん良いものを選ぶ。
++  const foldBest = (from, stacks) => {
++    let best = from;
++    for (let per = most, rows = 0; per > 0 && zoom(best.placed) < 1; per--) {
++      if (Math.ceil(most / per) === rows) continue;
++      rows = Math.ceil(most / per);
++      const level = foldLone(tree, flat.depth, units, per);
++      best = better(best, { placed: { ...place(tree, links, level, stacks), folded: true }, depth: level });
++    }
++    return best;
++  };
++  const plain = foldBest(flat, []);
++  if (zoom(plain.placed) === 1) return plain.placed;
++  const groups = fanGroups(tree, links, depth);
++  const tallest = Math.min(MAX_STACK, Math.max(0, ...groups.map((g) => g.length)));
++  let stacked = plain;
++  for (let high = 2; high <= tallest; high++) {
++    const stacks = cut(groups, high);
++    stacked = better(stacked, { placed: { ...place(tree, links, plain.depth, stacks), folded: true }, depth: plain.depth, cut: stacks });
+   }
+-  return best;
++  if (stacked.cut) stacked = foldBest(stacked, stacked.cut);
++  return zoom(stacked.placed) >= STACK_GAIN * zoom(plain.placed) ? stacked.placed : plain.placed;
+ }
+ 
+ // loneUnits は session の枠の key → その直の子のうち、中身がどの辺ともつながらないもの (区切りか、session へ直に入る
+@@ -354,55 +376,84 @@ function sinkFlanked(tree, links, depth) {
+   return { placed: place(tree, links, moved), depth: moved };
+ }
+ 
+-function place(tree, links, depth) {
++// place は stacks (stacks.js の cut) の列を 1 つの高いノードとして dagre に渡し、列の中のノードの位置は後から決める。
++function place(tree, links, depth, stacks = []) {
+   const connected = tree.nodes;
++  const stackOf = new Map(stacks.flatMap((st) => st.keys.map((k) => [k, st])));
++  // unitOf はノードを dagre に渡す key (積んだノードは列の key)。
++  const unitOf = (key) => stackOf.get(key)?.key ?? key;
++  const levels = new Map(depth);
++  for (const st of stacks) levels.set(st.key, depth.get(st.keys[0]) ?? 0);
+   const g = new dagre.graphlib.Graph({ compound: true });
+-  g.setGraph({ rankdir: "TB", ranker: rankByDepth(depth), nodesep: GAP_X, ranksep: GAP_Y, marginx: MARGIN_X, marginy: MARGIN_Y });
++  // 高さの違うノードが並ぶ段は上をそろえる。列の無い図はどのノードも同じ高さなので、そろえ方で変わらない。
++  g.setGraph({ rankdir: "TB", rankalign: "top", ranker: rankByDepth(levels), nodesep: GAP_X, ranksep: GAP_Y, marginx: MARGIN_X, marginy: MARGIN_Y });
+   g.setDefaultEdgeLabel(() => ({}));
+-  for (const n of connected) g.setNode(n.key, { width: NODE_W, height: NODE_H });
++  for (const n of connected) {
++    const st = stackOf.get(n.key);
++    g.setNode(unitOf(n.key), st ? { width: NODE_W + 2 * STACK_PAD, height: st.keys.length * (NODE_H + STACK_PAD) + STACK_PAD } : { width: NODE_W, height: NODE_H });
++  }
+   for (const f of tree.frames) g.setNode(f.key, {});
+   for (const f of tree.frames) if (f.parent) g.setParent(f.key, f.parent);
+-  for (const [key, parent] of tree.parentOf) g.setParent(key, parent);
++  for (const [key, parent] of tree.parentOf) g.setParent(unitOf(key), parent);
+   const rest = [];
+   for (const l of links) {
+-    if (!g.hasNode(l.before) || !g.hasNode(l.after)) continue;
+-    if ((depth.get(l.after) ?? 0) > (depth.get(l.before) ?? 0)) g.setEdge(l.before, l.after);
++    const before = unitOf(l.before);
++    if (!g.hasNode(before) || !g.hasNode(l.after)) continue;
++    if ((levels.get(l.after) ?? 0) > (levels.get(before) ?? 0)) g.setEdge(before, l.after);
+     else rest.push(l);
+   }
+-  const linked = new Set(links.filter((l) => g.hasNode(l.before) && g.hasNode(l.after)).flatMap((l) => [l.before, l.after]));
++  const linked = new Set(links.filter((l) => g.hasNode(unitOf(l.before)) && g.hasNode(l.after)).flatMap((l) => [unitOf(l.before), l.after]));
+   dagre.layout(g, { customOrder: (lg, order) => transposeOrder(lg, order, linked) });
+   // renderGraph は connected が空なら layout を呼ばないので、ここでは空を見ない。
+   fitEdges(g, MARGIN_X, MARGIN_Y);
+-  const pos = new Map(connected.map((n) => [n.key, g.node(n.key)]));
++  const pos = new Map(
++    connected.map((n) => {
++      const c = g.node(unitOf(n.key));
++      const at = stackOf.get(n.key)?.keys.indexOf(n.key);
++      return [n.key, at === undefined ? c : { x: c.x, y: c.y - c.height / 2 + STACK_PAD + NODE_H / 2 + at * (NODE_H + STACK_PAD) }];
++    }),
++  );
+   const boxes = new Map(tree.frames.map((f) => [f.key, g.node(f.key)]));
++  const columns = stacks.map((st) => {
++    const { x, y, width, height } = g.node(st.key);
++    return { ...st, x, y, width, height };
++  });
+   const back = rest.map((l) => {
+     const a = pos.get(l.before);
+     const b = pos.get(l.after);
+     return { ...l, points: [{ x: a.x, y: a.y }, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, { x: b.x, y: b.y }] };
+   });
+-  return { g, pos, boxes, back, width: g.graph().width, height: g.graph().height };
++  return { g, pos, boxes, back, stacks: columns, width: g.graph().width, height: g.graph().height };
+ }
+ 
+-// uprightEnds は中の点が 1 つの辺の中の点を、箱 from の下辺と to の上辺の間の 1/4 と 3/4 の高さの 2 点に分ける。1 つの点は
+-// 両端が共有するので spreadPorts が端の真上・真下へ寄せられず、横に離れた箱へ寝たまま入る。dagre の端は箱の横の縁に
+-// 乗ることがあるので、高さは箱から決める。折り返した図にだけ使う (人の評価で、折り返しの無い図は分けない線が選ばれた)。
++// uprightEnds は中の点が 1 つの辺の中の点を、段の間の 1/4 と 3/4 の高さの 2 点に分ける。1 つの点は両端が共有するので
++// spreadPorts が端の真上・真下へ寄せられず、横に離れた箱へ寝たまま入る。中の点は dagre が段の間の中央に置く。箱の縁から
++// 測ると、高い列と並ぶ低い箱から出る線が列の横で寝て、列の上を通る。折り返した図にだけ使う (人の評価で、折り返しの無い
++// 図は分けない線が選ばれた)。
+ function uprightEnds(points, from, to) {
+   if (points.length !== 3) return points;
+-  const [top, bottom] = [from.y + NODE_H / 2, to.y - NODE_H / 2];
+-  const gap = bottom - top;
+-  return [points[0], { x: from.x, y: top + gap / 4 }, { x: to.x, y: bottom - gap / 4 }, points[2]];
++  const [a, mid, b] = points;
++  return [a, { x: from.x, y: mid.y - GAP_Y / 4 }, { x: to.x, y: mid.y + GAP_Y / 4 }, b];
+ }
+ 
+ // scene は線のある図の描く形状 (ノードの中心、枠の矩形、端を置き直した辺の点列、全体の大きさ) を返す。描画と配置の
+ // 評価 (quality.js) が同じ形状を見るよう、DOM に触れずに組む。edges は links のうち描く辺で、links の項目に points を足したもの。
++// 積んだ列 (stacks) からの辺は 1 本にまとめ、列のいちばん下のノードの辺に、列のノードの key (stack) と元の辺 (links) を足す。
+ // view は layout に渡す見える領域。
+ export function scene(tree, links, depth, view) {
+-  const { g, pos, boxes, back, width, height, folded } = layout(tree, links, depth, view);
+-  const pointsOf = (l) => {
+-    const { points } = g.edge(l.before, l.after);
+-    return folded ? uprightEnds(points, pos.get(l.before), pos.get(l.after)) : points;
++  const { g, pos, boxes, back, stacks, width, height, folded } = layout(tree, links, depth, view);
++  // ends は辺の端を置く箱の中心。列から出る辺は、列の下辺から出るよう、いちばん下のノードを余白の分だけ下げて渡す。
++  const ends = new Map(pos);
++  for (const st of stacks) {
++    const last = pos.get(st.keys.at(-1));
++    ends.set(st.keys.at(-1), { x: last.x, y: last.y + STACK_PAD });
++  }
++  const pointsOf = (l, from) => {
++    const { points } = g.edge(from, l.after);
++    return folded ? uprightEnds(points, ends.get(l.before), ends.get(l.after)) : points;
+   };
+-  const drawn = [...links.filter((l) => g.hasEdge(l.before, l.after)).map((l) => ({ ...l, points: pointsOf(l) })), ...back];
+-  const edges = spreadPorts(drawn, pos, NODE_W, NODE_H, { frames: [...boxes.values()], pad: FRAME_PAD });
+-  return { pos, boxes, edges, width, height };
++  const single = links.filter((l) => g.hasEdge(l.before, l.after)).map((l) => ({ ...l, points: pointsOf(l, l.before) }));
++  const bundled = stacks.map((st) => ({ ...st.links.at(-1), stack: st.keys, links: st.links, points: pointsOf(st.links.at(-1), st.key) }));
++  const edges = spreadPorts([...single, ...bundled, ...back], ends, NODE_W, NODE_H, { frames: [...boxes.values()], pad: FRAME_PAD });
++  return { pos, boxes, edges, stacks, width, height };
+ }
+diff --git a/gui/frontend/src/quality.js b/gui/frontend/src/quality.js
+index 26215d6f..c72290db 100644
+--- a/gui/frontend/src/quality.js
++++ b/gui/frontend/src/quality.js
+@@ -100,7 +100,8 @@ function foldbackCount(pts) {
+ // まとまりは、自分の区切りに辺のある箱がいれば箱そのもの、区切りの中身が全部つながらなければその区切り (上へ、中身が
+ // 全部つながらない限り広げる) で、中の箱のどれかが挟まれていれば 1 と数える。区切りの入れ子は形状から決める。
+ function countIsolatedInside(scene) {
+-  const linked = new Set(scene.edges.flatMap((e) => [e.before, e.after]));
++  // 積んだ列からの線 1 本は、列のどのノードの辺でもある。
++  const linked = new Set(scene.edges.flatMap((e) => [...(e.stack ?? [e.before]), e.after]));
+   const frames = [...scene.boxes.values()].map(boxRect).sort((p, q) => (p.right - p.left) * (p.bottom - p.top) - (q.right - q.left) * (q.bottom - q.top));
+   const holds = (f, p) => p.x > f.left && p.x < f.right && p.y > f.top && p.y < f.bottom;
+   const hasLinked = (f) => [...scene.pos].some(([k, c]) => linked.has(k) && holds(f, c));
+diff --git a/gui/frontend/src/stacks.js b/gui/frontend/src/stacks.js
+new file mode 100644
+index 00000000..b8621284
+--- /dev/null
++++ b/gui/frontend/src/stacks.js
+@@ -0,0 +1,38 @@
++// 同じノードだけを待たせているノードを縦の列に積む組を決める。列から行き先へは線を 1 本だけ描くので、1 本の線が列の
++// どのノードにも当てはまるよう、行き先、枠、段、線の見た目の全部が同じノードだけを組にする。
++import { ENDED } from "./column.js";
++
++// fanGroups は積めるノードの組を、ノードの key と辺の並び ([{ key, link }]) で返す。積めるのは、入ってくる辺が無く、
++// 段が下へ進む辺を 1 本だけ出すノード。link の lane は呼び手が付ける線の見た目の区別 (最長の鎖)。組の中は終わったものを
++// 先に並べ、終わっていないものを列の下 (行き先の近く) に置く。
++export function fanGroups(tree, links, depth) {
++  const nodes = new Map(tree.nodes.map((n) => [n.key, n]));
++  const used = links.filter((l) => nodes.has(l.before) && nodes.has(l.after));
++  const fed = new Set(used.map((l) => l.after));
++  const outs = new Map();
++  for (const l of used) outs.set(l.before, [...(outs.get(l.before) ?? []), l]);
++  const groups = new Map();
++  for (const key of nodes.keys()) {
++    const [link, ...others] = outs.get(key) ?? [];
++    const level = depth.get(key) ?? 0;
++    if (link === undefined || others.length > 0 || fed.has(key) || (depth.get(link.after) ?? 0) <= level) continue;
++    const id = JSON.stringify([link.after, tree.parentOf.get(key) ?? "", level, link.kind ?? "", link.lane ?? ""]);
++    groups.set(id, [...(groups.get(id) ?? []), { key, link }]);
++  }
++  const ended = (m) => (ENDED.has(nodes.get(m.key).state) ? 0 : 1);
++  return [...groups.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => ended(a) - ended(b)));
++}
++
++// cut は組を 1 列 high 個までの列に、高さをならして切る。1 個だけの列は積まずにノードのまま残す。key は dagre に渡す列のノードの key で、枠と
++// ノードの key と重ならないよう "\0stack:" で始める。
++export function cut(groups, high) {
++  const stacks = [];
++  for (const g of groups) {
++    const columns = Math.ceil(g.length / high);
++    for (let i = 0; i < columns; i++) {
++      const part = g.slice(Math.ceil((i * g.length) / columns), Math.ceil(((i + 1) * g.length) / columns));
++      if (part.length > 1) stacks.push({ key: `\0stack:${part[0].key}`, keys: part.map((m) => m.key), links: part.map((m) => m.link) });
++    }
++  }
++  return stacks;
++}
+diff --git a/gui/frontend/src/style.css b/gui/frontend/src/style.css
+index 599f6dd9..50817d83 100644
+--- a/gui/frontend/src/style.css
++++ b/gui/frontend/src/style.css
+@@ -167,6 +167,8 @@ select { font: inherit; color: inherit; }
+ }
+ .frame > h2 { font-size: 12px; font-weight: 600; }
+ .frame > h3 { font-size: 11px; font-weight: 500; }
++/* 同じカードを待たせるカードを積んだ列。カードより目立たないよう、縁はカードと同じ薄い灰にし、薄い塗りでまとまりを示す */
++.stack { position: absolute; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; background: var(--row-hover); pointer-events: none; }
+ .graph .canvas { position: relative; transform-origin: 0 0; }
+ /* 拡大縮小した canvas を包む枠。transform はレイアウトの大きさを変えないので、拡大率を掛けた大きさを枠に持たせて
+    スクロールの範囲を図に合わせる (WKWebView では CSS の zoom が文字の大きさに効かなかった) */
+diff --git a/gui/frontend/test/fixtures/quality/baseline.json b/gui/frontend/test/fixtures/quality/baseline.json
+index 1ec80309..f8ae432b 100644
+--- a/gui/frontend/test/fixtures/quality/baseline.json
++++ b/gui/frontend/test/fixtures/quality/baseline.json
+@@ -53,15 +53,31 @@
+     "crossings": 0,
+     "unrelatedFrames": 0,
+     "slantEntries": 0,
+-    "cornerEntries": 2,
++    "cornerEntries": 0,
++    "isolatedInside": 0,
++    "travel": 1016,
++    "foldbacks": 0,
++    "borderBends": 0,
++    "flats": 4,
++    "bends": 8,
++    "area": 883120,
++    "aspect": 67
++  },
++  "fan": {
++    "overlap": 0,
++    "nodeHits": 0,
++    "crossings": 0,
++    "unrelatedFrames": 0,
++    "slantEntries": 0,
++    "cornerEntries": 0,
+     "isolatedInside": 0,
+-    "travel": 3096,
++    "travel": 1334,
+     "foldbacks": 0,
+     "borderBends": 0,
+-    "flats": 6,
++    "flats": 5,
+     "bends": 12,
+-    "area": 1048144,
+-    "aspect": 124
++    "area": 1454396,
++    "aspect": 82
+   },
+   "deps": {
+     "overlap": 0,
+diff --git a/gui/frontend/test/quality-cases.js b/gui/frontend/test/quality-cases.js
+index 6a1224bb..b277dbf9 100644
+--- a/gui/frontend/test/quality-cases.js
++++ b/gui/frontend/test/quality-cases.js
+@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
+ import { frameTree, partition, placeRefs } from "../src/column.js";
+ import { Graph } from "../src/graph.js";
+ import { scene } from "../src/layout.js";
+-import { crossedTree, farTree, wideTree } from "./trees.js";
++import { crossedTree, fanTree, farTree, wideTree } from "./trees.js";
+ 
+ const here = path.dirname(fileURLToPath(import.meta.url));
+ export const BASELINE = path.join(here, "fixtures", "quality", "baseline.json");
+@@ -19,13 +19,14 @@ export function depsScene(data, showCompleted) {
+   return scene(tree, links, depth);
+ }
+ 
+-// freeze は scene を JSON に書ける形 (pos は key → {x, y}、boxes は矩形の並び、edges は before、after、points) にする。
++// freeze は scene を JSON に書ける形 (pos は key → {x, y}、boxes と stacks は矩形の並び、edges は before、after、stack、points) にする。
+ // thaw はその逆で、measure に渡せる形に戻す。fixture に凍結した形状と、人の評価のページの入力に使う。
+ export function freeze(s) {
+   return {
+     pos: Object.fromEntries([...s.pos].map(([k, p]) => [k, { x: p.x, y: p.y }])),
+     boxes: [...s.boxes.values()].map((b) => ({ x: b.x, y: b.y, width: b.width, height: b.height })),
+-    edges: s.edges.map((e) => ({ before: e.before, after: e.after, points: e.points.map((p) => ({ x: p.x, y: p.y })) })),
++    edges: s.edges.map((e) => ({ before: e.before, after: e.after, ...(e.stack ? { stack: e.stack } : {}), points: e.points.map((p) => ({ x: p.x, y: p.y })) })),
++    stacks: s.stacks.map((b) => ({ x: b.x, y: b.y, width: b.width, height: b.height })),
+   };
+ }
+ 
+@@ -37,12 +38,14 @@ export function thaw(o) {
+ export function cases() {
+   const deps = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "deps.json"), "utf8"));
+   const wide = wideTree();
++  const fan = fanTree();
+   const fromTree = ({ tree, links, depth }) => scene(tree, links, depth);
+   return [
+     ["crossed", fromTree(crossedTree())],
+     ["crossed-lone", fromTree(crossedTree({ lone: true }))],
+     ["far", fromTree(farTree())],
+     ["wide", scene(wide.tree, wide.links, wide.depth, { width: 1288, height: 420 })],
++    ["fan", scene(fan.tree, fan.links, fan.depth, { width: 1288, height: 403 })],
+     ["deps", depsScene(deps, false)],
+     ["deps-completed", depsScene(deps, true)],
+   ];
+diff --git a/gui/frontend/test/stack.test.js b/gui/frontend/test/stack.test.js
+new file mode 100644
+index 00000000..fa66dc95
+--- /dev/null
++++ b/gui/frontend/test/stack.test.js
+@@ -0,0 +1,125 @@
++// 同じノードだけを待たせるノードを縦に積み、列ごとに線を 1 本に束ねる配置 (layout.js の stacks)。
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { NODE_H, NODE_W, scene } from "../src/layout.js";
++import { measure } from "../src/quality.js";
++import { cut } from "../src/stacks.js";
++import { SEEDS, forSeeds, randomFigure } from "./random.js";
++import { crossedTree, fanTree } from "./trees.js";
++
++const VIEW = { width: 1288, height: 403 };
++const fitted = (s, view) => Math.min(1, view.width / s.width, view.height / (s.height + (view.below ?? 0)));
++const card = (p) => ({ left: p.x - NODE_W / 2, right: p.x + NODE_W / 2, top: p.y - NODE_H / 2, bottom: p.y + NODE_H / 2 });
++const box = (b) => ({ left: b.x - b.width / 2, right: b.x + b.width / 2, top: b.y - b.height / 2, bottom: b.y + b.height / 2 });
++const within = (p, q) => p.left >= q.left && p.right <= q.right && p.top >= q.top && p.bottom <= q.bottom;
++const apart = (p, q) => p.left >= q.right || q.left >= p.right || p.top >= q.bottom || q.top >= p.bottom;
++
++test("同じノードへ集まるノードの多い図は、縦に積んで全体表示の拡大率を 1.4 倍より大きくする", () => {
++  const { tree, links, depth } = fanTree();
++  const [flat, got] = [scene(tree, links, depth), scene(tree, links, depth, VIEW)];
++  assert.ok(fitted(got, VIEW) > fitted(flat, VIEW) * 1.4, `${fitted(flat, VIEW)} -> ${fitted(got, VIEW)}`);
++});
++
++test("積んだ列は、列の下辺の中央から行き先へ線を 1 本だけ出し、どの元の辺もちょうど 1 本の線に入る", () => {
++  const { tree, links, depth, sources } = fanTree();
++  const { edges, stacks } = scene(tree, links, depth, VIEW);
++  const into = edges.filter((e) => e.after === "sink");
++  assert.deepEqual(into.flatMap((e) => e.stack ?? [e.before]).sort(), sources);
++  for (const st of stacks) {
++    const e = into.find((l) => l.stack?.includes(st.keys[0]));
++    assert.deepEqual(e.stack, st.keys);
++    assert.deepEqual(e.points[0], { x: st.x, y: st.y + st.height / 2 });
++  }
++});
++
++test("種類の違う辺を持つノードは、同じ列に積まない", () => {
++  const { tree, links, depth } = fanTree();
++  const { stacks, edges } = scene(tree, links, depth, VIEW);
++  assert.ok(stacks.length > 0 && stacks.every((st) => !st.keys.includes("f0")));
++  assert.equal(edges.find((e) => e.before === "f0").kind, "edge");
++  const laned = links.map((l) => ({ ...l, lane: l.before === "f3" ? "chain" : "" }));
++  assert.ok(scene(tree, laned, depth, VIEW).stacks.every((st) => !st.keys.includes("f3")));
++});
++
++test("完了していないノードは、積んだ列の行き先に近い下へ寄せる", () => {
++  const { tree, links, depth } = fanTree();
++  const { stacks, pos } = scene(tree, links, depth, VIEW);
++  const st = stacks.find((x) => x.keys.includes("f8"));
++  assert.equal(pos.get("f8").y, Math.max(...st.keys.map((k) => pos.get(k).y)));
++});
++
++test("組は、列の数を増やさずに高さの差が 1 個以内になるよう分ける", () => {
++  for (let n = 2; n <= 12; n++) {
++    const group = Array.from({ length: n }, (_, i) => ({ key: `n${i}`, link: {} }));
++    for (let high = 2; high <= 5; high++) {
++      const sizes = cut([group], high).map((st) => st.keys.length);
++      const singles = n - sizes.reduce((a, b) => a + b, 0);
++      const all = [...sizes, ...Array(singles).fill(1)];
++      assert.equal(all.length, Math.ceil(n / high), `n=${n} high=${high} ${all}`);
++      assert.ok(Math.max(...all) - Math.min(...all) <= 1, `n=${n} high=${high} ${all}`);
++    }
++  }
++});
++
++test("100% で収まる図と、見える領域を渡さない図は積まない", () => {
++  const { tree, links, depth } = fanTree();
++  assert.deepEqual(scene(tree, links, depth).stacks, []);
++  assert.deepEqual(scene(tree, links, depth, { width: 6000, height: 900 }).stacks, []);
++});
++
++test("ほかにも辺を持つノードは積まない", () => {
++  const { tree, links, depth } = crossedTree();
++  assert.deepEqual(scene(tree, links, depth, { width: 400, height: 400 }).stacks, []);
++});
++
++test("積んだ図の線は、縦に入り、ほかのカードの上を通らず、どのカードも辺の無いカードとして数えない", () => {
++  const { tree, links, depth } = fanTree();
++  const s = scene(tree, links, depth, VIEW);
++  const m = measure(s);
++  assert.deepEqual([m.overlap, m.nodeHits, m.crossings, m.slantEntries, m.isolatedInside], [0, 0, 0, 0, 0]);
++  for (const e of s.edges) e.points.slice(1).forEach((p, i) => assert.ok(p.y > e.points[i].y, `${e.before}>${e.after} ${JSON.stringify(e.points)}`));
++});
++
++// withFan は乱択の図のノードへ、同じ枠のノードから集まる辺を足した図。
++function withFan(r) {
++  const fig = randomFigure(r, { cycles: r.bool(0.3) });
++  const target = r.pick(fig.tree.nodes.filter((n) => fig.depth.get(n.key) > 0).map((n) => n.key).concat("new"));
++  const parent = fig.tree.parentOf.get(target) ?? fig.tree.frames[0].key;
++  const add = (key, depth) => {
++    fig.tree.nodes.push({ key, state: r.bool() ? "completed" : "working" });
++    fig.tree.parentOf.set(key, parent);
++    fig.depth.set(key, depth);
++  };
++  if (target === "new") add("new", 1);
++  for (let i = r.int(3, 10); i > 0; i--) {
++    add(`s${i}`, 0);
++    fig.links.push({ before: `s${i}`, after: target, kind: r.bool(0.8) ? "task" : "edge" });
++  }
++  return fig;
++}
++
++test("任意の図で、積んでもカードと枠は重ならず、列は親の枠に収まり、どの辺も 1 回だけ描かれ、拡大率は下がらない", () => {
++  let stacked = 0;
++  const seeds = SEEDS / 5;
++  forSeeds(seeds, (r) => {
++    const fig = withFan(r);
++    const view = { width: r.int(300, 2500), height: r.int(200, 1200) };
++    const input = `${JSON.stringify(view)} ${JSON.stringify({ links: fig.links, parentOf: [...fig.tree.parentOf], depth: [...fig.depth] })}`;
++    const s = scene(fig.tree, fig.links, fig.depth, view);
++    if (s.stacks.length > 0) stacked++;
++    assert.ok(fitted(s, view) >= fitted(scene(fig.tree, fig.links, fig.depth), view) - 1e-6, input);
++    const cards = fig.tree.nodes.map((n) => [n.key, card(s.pos.get(n.key))]);
++    for (const [i, [a, p]] of cards.entries()) for (const [b, q] of cards.slice(i + 1)) assert.ok(apart(p, q), `${a} と ${b} が重なる ${input}`);
++    for (const st of s.stacks) {
++      for (const [k, c] of cards) assert.ok(st.keys.includes(k) ? within(c, box(st)) : apart(c, box(st)), `${k} と列 ${st.keys} ${input}`);
++      assert.ok(within(box(st), box(s.boxes.get(fig.tree.parentOf.get(st.keys[0])))), `列 ${st.keys} が枠の外 ${input}`);
++    }
++    const drawn = s.edges.flatMap((e) => (e.stack ?? [e.before]).map((k) => `${k}>${e.after}`)).sort();
++    assert.deepEqual(drawn, fig.links.map((l) => `${l.before}>${l.after}`).sort(), input);
++    // 待ちの輪の辺 (段が下へ進まない辺) のほかは、行き先を越えて戻らない。
++    for (const e of s.edges.filter((l) => fig.depth.get(l.after) > fig.depth.get(l.before))) {
++      e.points.slice(1).forEach((p, i) => assert.ok(p.y >= e.points[i].y, `${e.before}>${e.after} ${JSON.stringify(e.points)} ${input}`));
++    }
++  });
++  assert.ok(stacked > seeds / 4, `積んだ図が ${stacked} 個しか無い`);
++});
+diff --git a/gui/frontend/test/trees.js b/gui/frontend/test/trees.js
+index e2347e26..f8f118d7 100644
+--- a/gui/frontend/test/trees.js
++++ b/gui/frontend/test/trees.js
+@@ -67,6 +67,36 @@ export function wideTree({ lone = 5 } = {}) {
+   };
+ }
+ 
++// 1 つのノードへ 9 個のノードから辺が集まる区切り fan と、鎖の区切り 3 つを持つ図。段と、辺の種類の混ざり方と、完了した
++// ノードの並びは実データの写し。つながらない区切りは無く、横に長い理由は fan の 9 個だけ。
++export function fanTree() {
++  const [s, t] = ["\0s", "\0t"];
++  const sources = Array.from({ length: 9 }, (_, i) => `f${i}`);
++  const members = [
++    ["a0", 0, `${s}\0A`],
++    ["a1", 1, `${s}\0A`],
++    ["b0", 1, `${s}\0B`],
++    ["b1", 2, `${s}\0B`],
++    ...sources.map((k) => [k, 0, `${s}\0fan`]),
++    ["sink", 1, `${s}\0fan`],
++    ["x0", 0, `${t}\0X`],
++    ["x1", 1, `${t}\0X`],
++  ];
++  const state = (k) => (/^f[1-7]$/.test(k) ? "completed" : "waiting");
++  const links = [["a0", "a1", "edge"], ["a0", "b0", "edge"], ["b0", "b1", "edge"], ["x0", "x1", "edge"], ...sources.map((k) => [k, "sink", k === "f0" ? "edge" : "task"])].map(([before, after, kind]) => ({ before, after, kind }));
++  const frame = (key, parent) => ({ key, label: key.split("\0").at(-1), level: parent ? "h3" : "h2", ...(parent ? { parent } : {}) });
++  return {
++    tree: {
++      nodes: members.map(([key]) => ({ key, state: state(key) })),
++      frames: [frame(s), frame(`${s}\0A`, s), frame(`${s}\0B`, s), frame(`${s}\0fan`, s), frame(t), frame(`${t}\0X`, t)],
++      parentOf: new Map(members.map(([key, , w]) => [key, w])),
++    },
++    links,
++    depth: new Map(members.map(([key, d]) => [key, d])),
++    sources,
++  };
++}
++
+ // session の枠 1 つに window の区切りを 4 つ並べた図。区切りとノードと辺の並び、段は実データの写し。gh の a から
+ // 隣の段の uc の u へ辺が出る。dagre の並べ替えは交差の数だけを見るので、交差の数が同じなら uc を gh から最も遠い
+ // 端へ置き、a→u の線が間の 2 つの区切りの上を横切る。
+diff --git a/gui/frontend/test/ui.test.js b/gui/frontend/test/ui.test.js
+index 0d262d50..1ca5ddbe 100644
+--- a/gui/frontend/test/ui.test.js
++++ b/gui/frontend/test/ui.test.js
+@@ -636,6 +636,51 @@ test("辺の無い window の多い図: 窓に合わせて線のある箱の下
+   }
+ });
+ 
++// withFanIn は fixture の beta-tab へ、最下流の task:beta/3 だけを待たせるタスクを n 個足した deps。1 個目から
++// 出る辺は最長の鎖に載せ、2 個目と 3 個目の辺には補足を付ける。
++function withFanIn(n) {
++  const data = JSON.parse(fixtureDeps);
++  const base = data.graph.nodes.find((m) => m.key === "task:beta/2");
++  for (let i = 1; i <= n; i++) {
++    const key = `task:beta/fan${i}`;
++    data.graph.nodes.push({ ...base, key, task_id: `fan${i}`, title: `集まるタスク ${i}`, depth: 0, downstream: 1, blocked_by: [], stuck: false });
++    data.graph.folded.nodes.push({ key, depth: 0 });
++    data.graph.links.push({ before: key, after: "task:beta/3", kind: "task", ...(i === 2 || i === 3 ? { edge: { note: `補足 ${i}` } } : {}) });
++  }
++  data.graph.longest_chain = ["task:beta/fan1", "task:beta/3"];
++  return data;
++}
++
++test("1 つのカードへ集まるカードの多い図: 列に積んで枠で囲み、線を束ね、鎖の線は束ねず、広い窓では積まない", async () => {
++  const before = count(EDGE);
++  await loadDeps(JSON.stringify(withFanIn(9)));
++  try {
++    const boxes = [...document.querySelectorAll("#graph .stack")];
++    assert.ok(boxes.length > 0);
++    assert.ok(count(EDGE) < before + 9, `線の数 ${count(EDGE)}`);
++    const rect = (e) => ["left", "top", "width", "height"].map((k) => parseFloat(e.style[k]));
++    const inStack = (key) => {
++      const c = cards("#graph").get(key);
++      return boxes.some((b) => {
++        const [l, t, w, h] = rect(b);
++        return c.left >= l && c.left + 240 <= l + w && c.top >= t && c.top + 72 <= t + h;
++      });
++    };
++    assert.equal(inStack("task:beta/fan1"), false);
++    for (let i = 2; i <= 9; i++) assert.equal(inStack(`task:beta/fan${i}`), true, `fan${i}`);
++    assert.equal(count("svg.edges path.chain[marker-end]"), 1);
++    const hints = [...document.querySelectorAll("svg.edges g.hint title")].map((t) => t.textContent);
++    assert.ok(hints.includes("補足 2\n補足 3"), JSON.stringify(hints));
++    await snapshot("graph-fan-in");
++    resize({ width: 6000, height: 2000 });
++    assert.equal(count("#graph .stack"), 0);
++    assert.equal(count(EDGE), before + 9);
++  } finally {
++    resize(HOST);
++    await loadDeps(fixtureDeps);
++  }
++});
++
+ test("動いているカードが無い図: 図の領域にその旨を出し、終わったカードは右の列に残す", async () => {
+   const data = JSON.parse(fixtureDeps);
+   const onlyEnded = (n) => n.key === "sid:gamma";

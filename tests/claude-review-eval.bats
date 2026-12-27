@@ -55,7 +55,7 @@ output_value() {
 @test "prepare: 削除したファイルも差分の一覧に入れ、case の high_risk_paths で照合する" {
   run "$EVAL_DIR/prepare.sh"
   [ "$status" -eq 0 ]
-  [ "$(output_value forced-paths)" = docs/old.md ]
+  [ "$(output_value high-risk-paths)" = docs/old.md ]
 }
 
 @test "prepare: case.json に base_sha が無ければ止まる" {
@@ -81,7 +81,7 @@ write_run() {
   run "$EVAL_DIR/collect.sh"
   [ "$status" -eq 0 ]
   printf '%s' "$output" | jq -e '.run == 2 and .label == "has_must" and .num_turns == 3 and .cost_usd == 0.25
-    and .outcome == "success" and (.findings | length) == 1 and .findings[0].path == "a.go"'
+    and .outcome == "success" and .risk == "high" and .risk_reason == "r" and (.findings | length) == 1 and .findings[0].path == "a.go"'
 }
 
 @test "collect: structured_output が空なら error にする" {
@@ -103,6 +103,7 @@ write_run() {
 @test "summarize: ラベルごとの件数、ターン数、費用、指摘の一覧を書く" {
   mkdir -p "$TEST_TMPDIR/results"
   jq -n '{run: 1, outcome: "success", label: "has_must", num_turns: 2, cost_usd: 0.1,
+    risk: "high", risk_reason: "first\nreason",
     findings: [{severity: "must", path: "a.go", line: 3, problem: "first problem"}]}' > "$TEST_TMPDIR/results/1.json"
   jq -n '{run: 2, outcome: "success", label: "has_must", num_turns: 4, cost_usd: 0.2,
     findings: [{severity: "must", path: "b.go", line: 5, problem: "second problem"}]}' > "$TEST_TMPDIR/results/2.json"
@@ -118,6 +119,7 @@ write_run() {
   [[ "$output" == *"0.3"* ]]
   [[ "$output" == *"\`b.go:5\`"* ]]
   [[ "$output" == *"second problem"* ]]
+  [[ "$output" == *"risk high: first reason"* ]]
 }
 
 @test "summarize: 行の無い指摘は path だけを書く" {
@@ -155,6 +157,7 @@ write_run() {
 @test "case: 各 case に case.json・pr.diff・classify.jq があり、空の指摘を分類できる" {
   for dir in "$ROOT"/evals/claude-review/*/; do
     jq -e '.base_sha | test("^[0-9a-f]{40}$")' "$dir/case.json"
+    jq -e '.repo | test("^usadamasa/[A-Za-z0-9._-]+$")' "$dir/case.json"
     [ -s "$dir/pr.diff" ]
     label=$(jq -n -r '{findings: []}' | jq -r -f "$dir/classify.jq")
     [ -n "$label" ]

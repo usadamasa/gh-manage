@@ -1,0 +1,108 @@
+diff --git a/plugins/harness/.claude-plugin/plugin.json b/plugins/harness/.claude-plugin/plugin.json
+index 6e7a4e5..198cb21 100644
+--- a/plugins/harness/.claude-plugin/plugin.json
++++ b/plugins/harness/.claude-plugin/plugin.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+   "name": "harness",
+-  "version": "2026.1220.1",
++  "version": "2026.1223.0",
+   "description": "Skills and hooks for operating the Claude Code harness itself: writing skills, auditing token usage, PreToolUse guards for Bash and home-directory access, and sandbox troubleshooting",
+   "author": {
+     "name": "usadamasa"
+diff --git a/plugins/harness/cmd/guard-bash/internal/rules/gcloud.go b/plugins/harness/cmd/guard-bash/internal/rules/gcloud.go
+index a6c0137..bac21e7 100644
+--- a/plugins/harness/cmd/guard-bash/internal/rules/gcloud.go
++++ b/plugins/harness/cmd/guard-bash/internal/rules/gcloud.go
+@@ -1,6 +1,8 @@
+ package rules
+ 
+ import (
++	"slices"
++
+ 	"github.com/spf13/pflag"
+ 
+ 	"github.com/usadamasa/agents-marketplace/plugins/harness/cmd/guard-bash/internal/argrule"
+@@ -21,6 +23,22 @@ func gcloudFlags(fs *pflag.FlagSet) {
+ 	fs.Bool("no-user-output-enabled", false, "")
+ }
+ 
++// gcloudPAMGrantCreate は PAM の grant 申請。GA・alpha・beta のどれでも同じ申請になる。
++var gcloudPAMGrantCreate = []argrule.Rule{
++	argrule.CmdAt{Tool: "gcloud", Path: []string{"pam", "grants"}, Exact: true, Verbs: []string{"create"}},
++	argrule.CmdAt{Tool: "gcloud", Path: []string{"alpha|beta", "pam", "grants"}, Exact: true, Verbs: []string{"create"}},
++}
++
++// gcloudOutsidePAMGrantCreate は、書き込みの deny を PAM の grant 申請から外す条件。
++// argv に gcloud が 2 つ以上あると (`find -exec gcloud ... \; -exec gcloud ...`)、
++// どの gcloud が申請なのかを分けられないので deny に残す。
++func gcloudOutsidePAMGrantCreate(cl *argrule.Cmdline) bool {
++	if _, ok := argrule.FirstMatch(gcloudPAMGrantCreate, cl); !ok {
++		return true
++	}
++	return slices.Index(cl.Args[slices.Index(cl.Args, "gcloud")+1:], "gcloud") >= 0
++}
++
+ var gcloudRules = &argrule.Group{
+ 	Tool:  "gcloud",
+ 	Flags: gcloudFlags,
+@@ -51,7 +69,8 @@ var gcloudRules = &argrule.Group{
+ 		}},
+ 		// 書き込み操作 (create / add / update / delete 等)。
+ 		// read 系 (list, get, describe, show, logs, events, info, version, help) のみ通過させる。
+-		argrule.CmdAt{Tool: "gcloud", Nouns: argrule.NounLoose, Verbs: []string{
++		// PAM の grant 申請は Ask が受け止める。
++		argrule.When{Cond: gcloudOutsidePAMGrantCreate, Note: "PAM の grant 申請を除く", Rule: argrule.CmdAt{Tool: "gcloud", Nouns: argrule.NounLoose, Verbs: []string{
+ 			"add",
+ 			"create",
+ 			"delete",
+@@ -69,12 +88,14 @@ var gcloudRules = &argrule.Group{
+ 			"start",
+ 			"stop",
+ 			"update",
+-		}},
++		}}},
+ 		argrule.CmdAt{Tool: "gcloud", Path: []string{"storage"}, Verbs: []string{
+ 			"cp",
+ 			"mv",
+ 			"rm",
+ 		}},
+ 	},
++	Ask:        gcloudPAMGrantCreate,
+ 	DenyReason: "gcloud の危険な操作 (認証・設定変更・リソース書き込み) をブロックしました",
++	AskReason:  "gcloud の PAM の grant 申請です。権限昇格の申請になるため、コマンド全文を確かめてから実行してよいか確認してください",
+ }
+diff --git a/plugins/harness/cmd/guard-bash/internal/rules/rules_test.go b/plugins/harness/cmd/guard-bash/internal/rules/rules_test.go
+index 98d5704..5493c3e 100644
+--- a/plugins/harness/cmd/guard-bash/internal/rules/rules_test.go
++++ b/plugins/harness/cmd/guard-bash/internal/rules/rules_test.go
+@@ -150,6 +150,28 @@ func TestEvaluateGcloud(t *testing.T) {
+ 		{"logging read", "gcloud logging read 'severity>=ERROR' --limit 10", Pass, false},
+ 		{"storage ls", "gcloud storage ls gs://my-bucket", Pass, false},
+ 		{"version", "gcloud version", Pass, false},
++
++		// PAM の grant 申請
++		{"beta pam grants create", "gcloud beta pam grants create --entitlement=e --requested-duration=3600s --justification=x --location=global --project=p", Ask, false},
++		{"pam grants create", "gcloud pam grants create --entitlement=e --location=global --project=p", Ask, false},
++		{"alpha pam grants create", "gcloud alpha pam grants create --entitlement=e --location=global --project=p", Ask, false},
++		{"verb の後ろのフラグを並べ替えた grants create", "gcloud beta pam grants create --project=p --location=global --entitlement=e", Ask, false},
++		{"verb の手前に値を取る global flag", "gcloud --project=p beta pam grants create --entitlement=e --location=global", Ask, false},
++		{"verb の手前に -q", "gcloud -q pam grants create --entitlement=e --location=global --project=p", Ask, false},
++		{"op run で包んだ grants create", "op run -- gcloud beta pam grants create --entitlement=e --location=global --project=p", Ask, false},
++		{"pam entitlements search", "gcloud beta pam entitlements search --caller-access-type=grant-requester --location=global --project=p", Pass, false},
++		{"pam entitlements describe", "gcloud beta pam entitlements describe e --location=global --project=p", Pass, false},
++		{"pam grants search", "gcloud beta pam grants search --entitlement=e --caller-relationship=had-created --location=global --project=p", Pass, false},
++		{"pam grants describe", "gcloud beta pam grants describe g --entitlement=e --location=global --project=p", Pass, false},
++		{"pam grants list", "gcloud beta pam grants list --entitlement=e --location=global --project=p", Pass, false},
++		{"pam grants withdraw", "gcloud beta pam grants withdraw g --entitlement=e --location=global --project=p", Pass, false},
++		// grant 申請の外の create は deny のまま
++		{"pam entitlements create", "gcloud beta pam entitlements create e --location=global --project=p", Deny, false},
++		{"grants create の前方一致の別 verb", "gcloud beta pam grants create-foo --project=p", Deny, false},
++		{"pam の外の noun の grants create", "gcloud beta iam pam grants create", Deny, false},
++		// 未宣言の値なしフラグが pam を値として食うと、申請の形に当たらず deny に倒れる
++		{"verb の手前に未宣言の値なしフラグ", "gcloud beta --dry-run pam grants create --entitlement=e", Deny, false},
++		{"find -exec で申請と削除を並べる", `find . -exec gcloud pam grants create --entitlement=e \; -exec gcloud sql instances delete db \;`, Deny, false},
+ 	})
+ }
+ 
