@@ -25,7 +25,7 @@ rulesets:
           required_status_checks:
             - context: ci-status-check
               integration_id: 15368
-          strict_required_status_checks_policy: true
+          strict_required_status_checks_policy: false
       - type: code_coverage
 labels:
   # Dependabot が付ける
