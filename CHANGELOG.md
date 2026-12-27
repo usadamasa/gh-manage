@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1227.0](https://github.com/usadamasa/gh-manage/compare/v2026.1220.2...v2026.1227.0) - 2026-12-27
+
+- claude-review のリスクを、当たったパスではなく変更の内容で決める by @usadamasa in https://github.com/usadamasa/gh-manage/pull/191
+
 ## [v2026.1220.2](https://github.com/usadamasa/gh-manage/compare/v2026.1220.1...v2026.1220.2) - 2026-12-20
 
 - GitHub 側で足された ruleset の bypass を週次の drift で検知する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/184
