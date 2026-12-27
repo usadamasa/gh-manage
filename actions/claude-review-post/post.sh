@@ -2,6 +2,8 @@
 # verdict.sh の判定を、PR のレビューのコメント (event は COMMENT) と head SHA の commit status に書く。
 # 続けて、リスクのラベル (risk: low / risk: high) を付けて反対側を外し、起点のラベル (TRIGGER_LABEL) を外し、
 # claude-review が前に書いたレビューを OUTDATED で隠す。ラベルを付け直せば、同じ PR をもう一度レビューできる。
+# 上限で Claude を呼ばなかった判定 (source が limit) では、レビューの代わりに短い知らせ (limit.jq) を書き、
+# 最後のレビューの指摘は隠さない。status とラベルは high のほかの判定と同じに書く。
 # approve も request changes もしない。status の context は claude-review で、必須の check にはしない。
 #
 # 入力 (env): REPO (owner/name), PR_NUMBER, HEAD_SHA, RUN_URL, WORK_DIR (絶対パス), TRIGGER_LABEL,
@@ -22,6 +24,8 @@ fi
 readonly CONTEXT=claude-review
 # レビューの本文の先頭に置き、claude-review が書いたレビューを見分ける
 readonly MARKER='<!-- claude-review -->'
+# 上限の知らせの先頭に置く。MARKER で始まらないので、レビューの回数に入らず、最新のレビューを読む側にも拾われない
+readonly LIMIT_MARKER='<!-- claude-review:limit -->'
 # GitHub のレビューの本文の上限 (文字数)。action の input には出さず、テストが切り方を小さな値で確かめるのに使う
 readonly MAX_BODY_CHARS=${MAX_BODY_CHARS:-65536}
 if [[ ! "$MAX_BODY_CHARS" =~ ^[1-9][0-9]*$ ]]; then
@@ -71,14 +75,20 @@ else
 fi
 readonly round
 
-printf '%s' "$verdict" | jq -r -f "$SCRIPT_DIR/render.jq" --arg repo "$REPO" --arg pr "$PR_NUMBER" \
-  --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg marker "$MARKER" --argjson limit "$MAX_BODY_CHARS" \
-  --argjson round "$round" --argjson max_rounds "$MAX_ROUNDS" --arg label "$TRIGGER_LABEL" \
-  > "$WORK_DIR/review.md"
-
 risk=$(printf '%s' "$verdict" | jq -r .risk)
 source=$(printf '%s' "$verdict" | jq -r .source)
 readonly risk source
+
+if [ "$source" = limit ]; then
+  jq -rn -f "$SCRIPT_DIR/limit.jq" --arg repo "$REPO" --arg pr "$PR_NUMBER" --arg sha "$HEAD_SHA" --arg run "$RUN_URL" \
+    --arg marker "$LIMIT_MARKER" --arg reason "$(printf '%s' "$verdict" | jq -r .risk_reason)" --arg label "$TRIGGER_LABEL" \
+    > "$WORK_DIR/review.md"
+else
+  printf '%s' "$verdict" | jq -r -f "$SCRIPT_DIR/render.jq" --arg repo "$REPO" --arg pr "$PR_NUMBER" \
+    --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg marker "$MARKER" --argjson limit "$MAX_BODY_CHARS" \
+    --argjson round "$round" --argjson max_rounds "$MAX_ROUNDS" --arg label "$TRIGGER_LABEL" \
+    > "$WORK_DIR/review.md"
+fi
 
 gh api --method POST "repos/$REPO/pulls/$PR_NUMBER/reviews" \
   -f event=COMMENT -f commit_id="$HEAD_SHA" -F body=@"$WORK_DIR/review.md" > "$WORK_DIR/new-review.json"
@@ -119,16 +129,18 @@ trigger_path=$(jq -rn --arg label "$TRIGGER_LABEL" '$label | @uri')
 readonly trigger_path
 gh api --method DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$trigger_path" > /dev/null
 
-# 前に書いたレビューのうち、まだ隠していないものを隠し、最新の 1 件だけを見せる
+# 前に書いたレビューと上限の知らせのうち、まだ隠していないものを隠し、最新の 1 件だけを見せる。
+# 上限の知らせを書いたときは、前の知らせだけを隠し、最後のレビューの指摘を残す
 # shellcheck disable=SC2016 # GraphQL の変数で、shell の展開ではない
 readonly MINIMIZE_MUTATION='mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }'
 if [ "$reviews_read" != true ]; then
   printf 'post: failed to read the previous reviews, so the round is unknown and they are not hidden\n' >&2
   exit 1
 fi
-jq -r --arg marker "$MARKER" --arg new "$new_review_id" '
+jq -r --arg marker "$MARKER" --arg limit_marker "$LIMIT_MARKER" --arg source "$source" --arg new "$new_review_id" '
   .[].data.repository.pullRequest.reviews.nodes[]
-  | select(.viewerDidAuthor and (.isMinimized | not) and .id != $new and (.body | startswith($marker)))
+  | select(.viewerDidAuthor and (.isMinimized | not) and .id != $new
+      and (.body | startswith($limit_marker) or ($source != "limit" and startswith($marker))))
   | .id
 ' "$WORK_DIR/reviews.json" > "$WORK_DIR/outdated-reviews.txt"
 while IFS= read -r review_id; do

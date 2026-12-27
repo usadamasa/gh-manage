@@ -17,6 +17,8 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
   token が無い、差分が大きすぎる、Claude が失敗したときは `high` (`source: error`)
 - claude-review 自身の判定を決めるファイル (自己変更パス、[self-paths.txt](self-paths.txt)) を変える PR だけは、
   Claude の判定にかかわらず `high` に固定する (`source: path`)
+- 1 つの PR で `max-rounds` 回 (既定 3) レビューした後は、ラベルを付け直しても Claude を呼ばない (`source: limit`、`high`)。
+  下の「回数の上限」
 - 結果は計測用で、どこもゲートしない (approve も request changes もせず、status は常に `success`)
 
 ## 呼び方
@@ -51,6 +53,8 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      # private のリポジトリでだけ要る (前のレビューを数える)。public なら無くても読める
+      pull-requests: read
     # action が出力を返さずに落ちたときも high の error として後段へ渡す
     outputs:
       verdict: ${{ steps.review.outputs.verdict }}
@@ -101,15 +105,16 @@ jobs:
 | 入力 | 内容 |
 | --- | --- |
 | `claude-code-oauth-token` | claude-code-action の OAuth トークン。空なら Claude を呼ばず `high` |
-| `github-token` | compare API と claude-code-action に渡す読み取りの token。既定は `github.token` |
+| `github-token` | compare API、前のレビューの読み取り、claude-code-action に渡す読み取りの token。既定は `github.token` |
 | `high-risk-paths` | 高リスクパスに足す、リポジトリ固有のパターン (改行区切りの `grep -Ei` の正規表現)。当たっただけでは `high` にならない。必ず `high` にしたい変更は `review-instructions` に書く。壊れた正規表現は step を失敗させる |
 | `review-instructions` | prompt の差分の前に足す、リポジトリ固有の指示 |
+| `max-rounds` | 1 つの PR でのレビューの回数の上限。既定は `3`。変えるときは `claude-review-post` にも同じ値を渡す |
 
 | 出力 | 内容 |
 | --- | --- |
 | `verdict` | レビュー、リスク、費用をまとめた 1 行の JSON。`claude-review-post` の入力 |
 | `risk` | `low` か `high` |
-| `source` | リスクの出どころ。`path` (自己変更パス)、`claude`、`error` |
+| `source` | リスクの出どころ。`path` (自己変更パス)、`claude`、`limit` (回数の上限)、`error` |
 | `head-sha` | レビューした PR の head SHA |
 
 ### claude-review-post の入力
@@ -118,7 +123,7 @@ jobs:
 | --- | --- |
 | `verdict` | `claude-review` の出力 `verdict`。空か形が合わないときは `high` の error として書く |
 | `trigger-label` | レビューの起点のラベル。既定は `claude-review` |
-| `max-rounds` | 1 つの PR でのレビューの回数の上限。既定は `3`。上限に達したら、エージェントへの指示がラベルの付け直しを止める |
+| `max-rounds` | 1 つの PR でのレビューの回数の上限。既定は `3`。上限に達したら、エージェントへの指示がラベルの付け直しを止める。`claude-review` と同じ値にする |
 | `github-token` | `issues: write`、`pull-requests: write`、`statuses: write` を持つ token。既定は `github.token` |
 
 ### 参照の固定
@@ -175,13 +180,36 @@ private のリポジトリでは `pull_request_target` が既定の policy で�
    - head SHA の commit status `claude-review`: description に `risk: <リスク> (<出どころ>)`
 3. ラベル `risk: low` か `risk: high` が付く (反対側が付いていれば外れる)
    - `risk: low`: Claude が人のレビューを経ずにマージしてよいと判定した
-   - `risk: high`: 人のレビューが要る。Claude が high と判定した、claude-review 自身を変えた、判定に失敗した、のどれか
+   - `risk: high`: 人のレビューが要る。Claude が high と判定した、claude-review 自身を変えた、回数の上限に達した、判定に失敗した、のどれか
 4. push の後にもう一度頼むときは、`claude-review` を付け直す。前のレビューのコメントは `OUTDATED` で隠れ、最新の 1 件だけが見える
 
 ラベルは最後にレビューした head SHA の判定で、その後の push では変わらない。今の head の判定は commit status で見る。
 
 prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`.github/workflows/claude-review-eval.yaml`) で、
 変更した ref の prompt を `evals/claude-review/` の case に回して main と比べる。`repo` が gh-manage でない case は、public のリポジトリのものだけを置ける。
+
+### 回数の上限
+
+Claude を呼ぶ前に、[rounds.sh](rounds.sh) が、`github-actions[bot]` が書いた claude-review のレビューを数える。
+隠したレビューと、レビューを得られなかった回も数に入る。
+
+| 状況 | すること |
+| --- | --- |
+| `max-rounds` 未満 | レビューする |
+| `max-rounds` 以上 | Claude を呼ばず、上限に達したことを PR に書く。最後のレビューの指摘は隠さない |
+| 数えられない (API の失敗、権限の不足) | Claude を呼ばず、レビューを得られなかったものとして理由を書く |
+| run の再実行 | 数えずにレビューする |
+
+Claude を呼ばない 2 つの状況では、リスクは `high` になり、`risk: low` のラベルは外れる。
+
+上限の後に追加で 1 回だけ回すには、知らせのコメントの run を開き、「Re-run all jobs」を押す。
+再実行はラベルを付けた時点の commit をレビューする。push した後なら、ラベルを付け直し、上限で止まった run を再実行する。
+
+この仕組みで防げるのは、ラベルの付け直しによる 4 回目以降だけになる。防げないものは次の 2 つ。
+
+- run の再実行: Claude は利用者と同じ GitHub アカウントで動くので、API やコマンドからの再実行を見分けられない。
+  エージェントへの隠しコメントで禁じるだけになる
+- 途中で取り消された run: レビューを書かないので数に入らない
 
 ### コメントの見た目
 
@@ -212,7 +240,7 @@ gh api "repos/<owner>/<repo>/pulls/<number>/reviews" \
 | --- | --- |
 | `version` | 形のバージョン。今は `1` |
 | `sha` | レビューした head の完全な SHA |
-| `risk`、`source`、`claude_risk`、`risk_reason` | リスクの判定と出どころ (`claude`、`path`、`error`)、Claude の判定、理由 |
+| `risk`、`source`、`claude_risk`、`risk_reason` | リスクの判定と出どころ (`claude`、`path`、`error`)、Claude の判定、理由。`limit` の知らせには隠しブロックが無い |
 | `summary`、`review_error` | 要約と、レビューを得られなかった理由 (得られたら空) |
 | `findings` | `severity`・`aspect`・`path`・`line` (数値か `null`)・`problem`・`suggestion`。表と同じ順 |
 | `paths` | 当たった高リスクパス (自己変更パスを含む)。`low` のときも入る |

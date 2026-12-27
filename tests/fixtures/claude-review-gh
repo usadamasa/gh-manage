@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # テスト用の gh。引数を GH_LOG へ 1 行で残し、読み取りの API には GH_STUB_* のファイルを返す。
-# 変数が空なら API の失敗として exit 1 で終える (GH_STUB_REVIEWS と GH_STUB_PR_LABELS は、空なら 0 件の応答を返す)。
+# 変数が空なら API の失敗として exit 1 で終える (GH_STUB_REVIEWS・GH_STUB_REST_REVIEWS・GH_STUB_PR_LABELS は、空なら 0 件の応答を返す)。
 set -euo pipefail
 
 printf '%s\n' "$*" >> "$GH_LOG"
@@ -30,6 +30,10 @@ case "$*" in
       *--slurp*) printf '%s' "$page" | jq -c 'if type == "array" then . else [.] end' ;;
       *) printf '%s\n' "$page" ;;
     esac
+    ;;
+  "api --paginate --slurp repos/"*"/pulls/"*"/reviews?per_page=100")
+    [ -z "${GH_STUB_FAIL_REVIEWS:-}" ] || { printf 'stub: reviews unavailable\n' >&2; exit 1; }
+    if [ -n "${GH_STUB_REST_REVIEWS:-}" ]; then cat "$GH_STUB_REST_REVIEWS"; else printf '[[]]\n'; fi
     ;;
   "api repos/"*"/issues/"*"/labels")
     if [ -n "${GH_STUB_PR_LABELS:-}" ]; then

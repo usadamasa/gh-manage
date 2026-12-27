@@ -53,6 +53,9 @@ jobs:
 
       - id: review
         uses: $/actions/claude-review
+        with:
+          # この PR 自身が受けたレビューの回数で結果を変えない
+          max-rounds: 1000
 
       - env:
           RISK: ${{ steps.review.outputs.risk }}
@@ -67,6 +70,8 @@ jobs:
           test "$HEAD_SHA" = "$EXPECTED_HEAD_SHA"
           printf '%s' "$VERDICT" | jq -e --arg source "$SOURCE" \
             '.risk == "high" and .source == $source and .claude_risk == null and .review_error != ""'
+          # public のリポジトリでは、この job と同じ contents: read だけの token で回数を数えられる
+          printf '%s' "$VERDICT" | jq -e '.review_error | startswith("レビューの回数を数えられなかった") | not'
 
   # Go と lint のツールは flake.nix の devShell から取る (setup-nix)。
   test:

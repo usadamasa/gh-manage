@@ -29,7 +29,8 @@ setup() {
   export FORCED_PATHS='' HIGH_RISK_PATHS='' SKIP_REASON='' CLAUDE_OUTCOME='success' STRUCTURED_OUTPUT=''
   unset GH_STUB_COMPARE GH_STUB_DIFF GH_STUB_FAIL_WRITE GH_STUB_REVIEWS GH_STUB_FAIL_MINIMIZE GH_STUB_FAIL_REVIEWS \
     GH_STUB_LABEL_MISSING GH_STUB_FAIL_ADD_LABEL GH_STUB_PR_LABELS GH_STUB_FAIL_REMOVE_RISK_LABEL \
-    EXTRA_HIGH_RISK_PATHS REVIEW_INSTRUCTIONS MAX_ROUNDS MAX_BODY_CHARS EXECUTION_FILE
+    EXTRA_HIGH_RISK_PATHS REVIEW_INSTRUCTIONS MAX_ROUNDS MAX_BODY_CHARS EXECUTION_FILE \
+    GH_STUB_REST_REVIEWS LIMIT_REASON RUN_ATTEMPT
 }
 
 # PR に今付いているラベル (issues API の応答) を作る。引数はラベルの名前
@@ -1337,6 +1338,122 @@ finding_json() {
     [ "$status" -eq 0 ]
     data_json | jq -e "$USAGE_NULL"
   done
+}
+
+# ---- 回数の上限 ----
+
+# REST の reviews の応答 (--slurp したページの配列) を作る。引数は 1 ページごとに "login=body の先頭" を | で並べたもの
+write_rest_reviews() {
+  local page
+  for page in "$@"; do
+    jq -Rn --arg page "$page" '$page | split("|") | map(split("=") | {user: {login: .[0]}, body: .[1]})'
+  done | jq -s . > "$TEST_TMPDIR/rest-reviews.json"
+  export GH_STUB_REST_REVIEWS="$TEST_TMPDIR/rest-reviews.json"
+}
+
+run_rounds() {
+  : > "$GITHUB_OUTPUT"
+  run env MAX_ROUNDS="${MAX_ROUNDS-3}" RUN_ATTEMPT="${RUN_ATTEMPT-1}" "$REVIEW_DIR/rounds.sh"
+}
+
+readonly BOT_REVIEW='github-actions[bot]=<!-- claude-review -->x'
+
+@test "rounds: 上限の 1 つ前までは通し、上限に達したら理由を出して止める (ページをまたいで数える)" {
+  write_rest_reviews "$BOT_REVIEW" "$BOT_REVIEW"
+  run_rounds
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = true ]
+  [ -z "$(output_value limit-reason)" ]
+
+  write_rest_reviews "$BOT_REVIEW|$BOT_REVIEW" "$BOT_REVIEW"
+  run_rounds
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = false ]
+  [[ "$(output_value limit-reason)" == *'上限 (3 回)'* ]]
+  [ -z "$(output_value skip-reason)" ]
+}
+
+@test "rounds: 人が書いた写し・ほかの bot のレビュー・上限の知らせは数えない" {
+  write_rest_reviews "$BOT_REVIEW|$BOT_REVIEW|usadamasa=<!-- claude-review -->copy|github-actions[bot]=other|github-actions[bot]=<!-- claude-review:limit -->x"
+  run_rounds
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = true ]
+}
+
+@test "rounds: 上限に達していても、run の再実行なら通す" {
+  write_rest_reviews "$BOT_REVIEW|$BOT_REVIEW|$BOT_REVIEW"
+  RUN_ATTEMPT=2 run_rounds
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = true ]
+}
+
+@test "rounds: 回数を数えられなければ (API の失敗、応答の形の違い) 止めて、上限とは別の理由を出す" {
+  GH_STUB_FAIL_REVIEWS=1 run_rounds
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = false ]
+  [ -z "$(output_value limit-reason)" ]
+  [[ "$(output_value skip-reason)" == *'pull-requests: read'* ]]
+
+  printf '[{"message":"x"}]' > "$TEST_TMPDIR/bad.json"
+  GH_STUB_REST_REVIEWS="$TEST_TMPDIR/bad.json" run_rounds
+  [ "$status" -eq 0 ]
+  [ "$(output_value proceed)" = false ]
+  [ -z "$(output_value limit-reason)" ]
+  [ -n "$(output_value skip-reason)" ]
+}
+
+@test "rounds: MAX_ROUNDS が 1 以上の整数でなければ exit 非 0 で、proceed を出さない" {
+  local value
+  for value in 0 x -1 1.5; do
+    MAX_ROUNDS="$value" run_rounds
+    [ "$status" -ne 0 ] || { echo "$value が通った"; return 1; }
+    [ -z "$(output_value proceed)" ] || { echo "$value で proceed を出した"; return 1; }
+  done
+}
+
+@test "verdict: 上限で止めたら high、source は limit" {
+  LIMIT_REASON='上限に達した' CLAUDE_OUTCOME=skipped STRUCTURED_OUTPUT_FILE=/dev/null run "$REVIEW_DIR/verdict.sh"
+
+  [ "$status" -eq 0 ]
+  jq -e '.risk == "high" and .source == "limit" and .risk_reason == "上限に達した" and .claude_risk == null
+    and .findings == []' <<< "$output"
+}
+
+limit_verdict() {
+  LIMIT_REASON='レビューの回数が上限 (3 回) に達しているので、Claude を呼ばなかった' CLAUDE_OUTCOME=skipped \
+    STRUCTURED_OUTPUT_FILE=/dev/null "$REVIEW_DIR/verdict.sh"
+}
+
+@test "post: 上限の判定では、数に入らない知らせを書き、risk: high にして risk: low と起点のラベルを外す" {
+  write_pr_labels 'risk: low' claude-review
+  export VERDICT="$(limit_verdict)"
+  run_post
+
+  [ "$status" -eq 0 ]
+  [ "$(head -n 1 "$WORK_DIR/review.md")" = '<!-- claude-review:limit -->' ]
+  grep -q '上限 (3 回)' "$WORK_DIR/review.md"
+  [[ "$(agent_comment)" == *'claude-review を付け直さず、run も再実行せず'* ]]
+  grep -q 'description=risk: high (limit)' "$GH_LOG"
+  grep -q 'labels\[\]=risk: high' "$GH_LOG"
+  grep -q -- '--method DELETE repos/owner/repo/issues/7/labels/risk%3A%20low$' "$GH_LOG"
+  grep -q -- '--method DELETE repos/owner/repo/issues/7/labels/claude-review$' "$GH_LOG"
+}
+
+@test "post: 上限の知らせは最後のレビューを隠さず前の知らせだけを隠し、次のレビューは両方を隠す" {
+  write_reviews 'R_review:true:false:<!-- claude-review -->a' 'R_limit:true:false:<!-- claude-review:limit -->b'
+  export VERDICT="$(limit_verdict)"
+  run_post
+  [ "$status" -eq 0 ]
+  [ "$(grep minimizeComment "$GH_LOG" | grep -o 'id=R_[a-z]*')" = 'id=R_limit' ]
+
+  : > "$GH_LOG"
+  export VERDICT="$(post_verdict low claude)"
+  run_post
+  [ "$status" -eq 0 ]
+  [ "$(grep minimizeComment "$GH_LOG" | grep -o 'id=R_[a-z]*')" = "$(printf 'id=R_review\nid=R_limit')" ]
+  data_json | jq -e '.round == 2'
 }
 
 @test "post: 書き込みが拒否されたら exit 非 0" {

@@ -3,19 +3,22 @@
 # リスクは既定を high にし、自己変更パスに触れず、schema の検証を通った Claude の low だけを low にする (fail-closed)。
 # 高リスクパスは paths に載せるだけで、リスクは Claude の判定に従う。自己変更パスに触れても、Claude のレビュー (要約と指摘) は残す。
 #
-# 入力 (env): FORCED_PATHS (自己変更パス。改行区切り), HIGH_RISK_PATHS (高リスクパス。改行区切り), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome),
+# 入力 (env): FORCED_PATHS (自己変更パス。改行区切り), HIGH_RISK_PATHS (高リスクパス。改行区切り),
+#             LIMIT_REASON (レビューの回数の上限で止めた理由。空なら止めていない), SKIP_REASON, CLAUDE_OUTCOME (steps.<id>.outcome),
 #             STRUCTURED_OUTPUT_FILE (claude-code-action の structured_output を書いたファイル。ファイルで受ける理由は action.yml),
 #             EXECUTION_FILE (claude-code-action の execution_file。SDK のメッセージの配列)
-# 出力: {"risk": "low"|"high", "source": "path"|"claude"|"error", "risk_reason": str,
+# 出力: {"risk": "low"|"high", "source": "path"|"claude"|"limit"|"error", "risk_reason": str,
 #        "claude_risk": "low"|"high"|null, "summary": str, "findings": [...], "paths": [...], "review_error": str,
 #        "cost_usd": num|null, "num_turns": num|null, "duration_ms": num|null, "model": str|null}
-#   source はリスクの出どころ。path は自己変更パス、claude は Claude の判定、error は Claude のレビューを得られなかったこと。
+#   source はリスクの出どころ。path は自己変更パス、claude は Claude の判定、limit は回数の上限で Claude を呼ばなかったこと、
+#   error は Claude のレビューを得られなかったこと。
 #   review_error はレビューを得られなかった理由で、得られたときは空。
 #   cost_usd などは execution_file の result と init の行から取る。Claude が失敗しても費用はかかるので取る
 set -euo pipefail
 
 readonly FORCED_PATHS=${FORCED_PATHS:-}
 readonly HIGH_RISK_PATHS=${HIGH_RISK_PATHS:-}
+readonly LIMIT_REASON=${LIMIT_REASON:-}
 readonly SKIP_REASON=${SKIP_REASON:-}
 readonly CLAUDE_OUTCOME=${CLAUDE_OUTCOME:-}
 : "${STRUCTURED_OUTPUT_FILE:?}"
@@ -65,7 +68,9 @@ readonly VALID='
 # Claude のレビューを確かめ、使えないなら理由を review_error に入れる
 review='null'
 review_error=""
-if [ -n "$SKIP_REASON" ]; then
+if [ -n "$LIMIT_REASON" ]; then
+  review_error=$LIMIT_REASON
+elif [ -n "$SKIP_REASON" ]; then
   review_error=$SKIP_REASON
 elif [ "$CLAUDE_OUTCOME" != success ]; then
   review_error="Claude の step が成功しなかった (outcome: ${CLAUDE_OUTCOME:-なし})"
@@ -81,12 +86,14 @@ fi
 readonly review review_error
 
 # review は標準入力で渡す。引数 1 つにも環境変数と同じ 128 KiB の上限が掛かる
-printf '%s' "$review" | jq -c --arg review_error "$review_error" --arg forced "$FORCED_PATHS" \
+printf '%s' "$review" | jq -c --arg review_error "$review_error" --arg limit "$LIMIT_REASON" --arg forced "$FORCED_PATHS" \
   --arg paths "$HIGH_RISK_PATHS" \
   --argjson usage "$usage" '
   . as $review
   | ($paths | split("\n") | map(select(. != ""))) as $paths
-  | (if $forced != "" then
+  | (if $limit != "" then
+       {risk: "high", source: "limit", risk_reason: $limit}
+     elif $forced != "" then
        {risk: "high", source: "path", risk_reason: "claude-review 自身の判定を決めるファイルに触れている"}
      elif $review == null then
        {risk: "high", source: "error", risk_reason: $review_error}

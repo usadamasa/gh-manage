@@ -13,7 +13,7 @@ inputs:
     required: false
     default: 'claude-review'
   max-rounds:
-    description: 'Upper limit of review rounds on a pull request. The comment tells agents to stop re-adding the label at this round'
+    description: 'Upper limit of review rounds on a pull request. The comment tells agents to stop re-adding the label at this round. Pass the same value to claude-review'
     required: false
     default: '3'
   github-token:
