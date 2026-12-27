@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1227.3](https://github.com/usadamasa/gh-manage/compare/v2026.1227.2...v2026.1227.3) - 2026-12-27
+
+- settings: DEPENDABOT_AUTOMERGE_TOKEN を Dependabot を使う全リポジトリへ配る by @usadamasa in https://github.com/usadamasa/gh-manage/pull/197
+
 ## [v2026.1227.2](https://github.com/usadamasa/gh-manage/compare/v2026.1227.1...v2026.1227.2) - 2026-12-27
 
 - claude-review を上限の回数で止める by @usadamasa in https://github.com/usadamasa/gh-manage/pull/195
