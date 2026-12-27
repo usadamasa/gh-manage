@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1227.1](https://github.com/usadamasa/gh-manage/compare/v2026.1227.0...v2026.1227.1) - 2026-12-27
+
+- Dependabot の runner を settings で管理し、workspace の Dependabot を動かす by @usadamasa in https://github.com/usadamasa/gh-manage/pull/193
+
 ## [v2026.1227.0](https://github.com/usadamasa/gh-manage/compare/v2026.1220.2...v2026.1227.0) - 2026-12-27
 
 - claude-review のリスクを、当たったパスではなく変更の内容で決める by @usadamasa in https://github.com/usadamasa/gh-manage/pull/191
