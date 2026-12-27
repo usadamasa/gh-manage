@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1227.6](https://github.com/usadamasa/gh-manage/compare/v2026.1227.5...v2026.1227.6) - 2026-12-27
+
+- settings: twigpui と apigap の必須チェックを base に揃える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/204
+- build(deps): Bump anthropics/claude-code-action in / by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/188
+
 ## [v2026.1227.5](https://github.com/usadamasa/gh-manage/compare/v2026.1227.4...v2026.1227.5) - 2026-12-27
 
 - ci: 低リスクの Dependabot PR に auto-merge を予約する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/201
