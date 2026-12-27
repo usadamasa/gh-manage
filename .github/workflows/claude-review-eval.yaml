@@ -16,6 +16,10 @@ name: claude-review-eval
         type: choice
         required: true
         options:
+          - daemon569-ci-comment
+          - daemon843-gui-stack
+          - daemon845-gui-columns
+          - marketplace132-guard-loosen
           - pr144-ci-only
           - pr144-dollar-uses
       runs:
@@ -33,6 +37,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      repo: ${{ steps.plan.outputs.repo }}
       base-sha: ${{ steps.plan.outputs.base-sha }}
       runs: ${{ steps.plan.outputs.runs }}
     steps:
@@ -45,6 +50,7 @@ jobs:
           CASE_NAME: ${{ inputs.case }}
           RUNS: ${{ inputs.runs }}
         run: |
+          printf 'repo=%s\n' "$(jq -r .repo "evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
           printf 'base-sha=%s\n' "$(jq -r .base_sha "evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
           printf 'runs=%s\n' "$(jq -n -c --argjson n "$RUNS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
 
@@ -62,9 +68,11 @@ jobs:
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:
-      # 本番と同じく、workspace には base だけを置く。評価の script と prompt は workspace の外へ移す
+      # 本番と同じく、workspace には case のリポジトリの base だけを置く。評価の script と prompt は workspace の外へ移す。
+      # token は gh-manage のものなので、ほかのリポジトリの case は public のものに限る
       - uses: actions/checkout@v7.0.1
         with:
+          repository: ${{ needs.plan.outputs.repo }}
           ref: ${{ needs.plan.outputs.base-sha }}
           persist-credentials: false
       - uses: actions/checkout@v7.0.1

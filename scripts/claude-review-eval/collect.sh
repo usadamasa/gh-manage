@@ -18,12 +18,14 @@ readonly usage
 if jq -e 'type == "object"' "$STRUCTURED_OUTPUT_FILE" > /dev/null 2>&1; then
   label=$(jq -r -f "$CLASSIFY" "$STRUCTURED_OUTPUT_FILE")
   findings=$(jq -c '.findings // []' "$STRUCTURED_OUTPUT_FILE")
+  risk=$(jq -c '{risk: (.risk // null), risk_reason: (.risk_reason // null)}' "$STRUCTURED_OUTPUT_FILE")
 else
   label=error
   findings='[]'
+  risk='{"risk": null, "risk_reason": null}'
 fi
-readonly label findings
+readonly label findings risk
 
 jq -n -c --argjson run "$RUN" --arg outcome "$CLAUDE_OUTCOME" --arg label "$label" \
-  --argjson usage "$usage" --argjson findings "$findings" \
-  '{run: $run, outcome: $outcome, label: $label} + $usage + {findings: $findings}'
+  --argjson usage "$usage" --argjson findings "$findings" --argjson risk "$risk" \
+  '{run: $run, outcome: $outcome, label: $label} + $risk + $usage + {findings: $findings}'

@@ -1,0 +1,408 @@
+diff --git a/gui/frontend/src/app.js b/gui/frontend/src/app.js
+index c0cc93a8..c848cb1d 100644
+--- a/gui/frontend/src/app.js
++++ b/gui/frontend/src/app.js
+@@ -2,7 +2,7 @@
+ // dagre で配置して箱 (HTML) と線 (SVG) を描く。段と下流の数と原因の鎖はバイナリが数えて渡すので、ここは並べるだけ。
+ // オブジェクトはタスク (図の箱) とメモ (下の一覧の行)。選ぶとそのそばにポップアップで単体ビューが開く。
+ import { Graph } from "./graph.js";
+-import { GROUP_W, fitLimit, frameTree, groupByRex, groupHeight, heads, partition, placeGroups, placeRefs, rexTones } from "./column.js";
++import { CARD_W, fitGroups, frameTree, groupByRex, groupSize, partition, placeGroups, placeRefs, rexTones, spread } from "./column.js";
+ import { MARGIN_X, MARGIN_Y, NODE_H, NODE_W, scene } from "./layout.js";
+ import { findJumps, jumpPath } from "./jumps.js";
+ import { PR_STAGE, STATE_LABEL, cardHint, cardText, emphasis, kindWord, leadStage, markClass, mentionLabel, mentionLines, toneOf } from "./card.js";
+@@ -373,8 +373,8 @@ function renderGraph() {
+   const canvas = document.createElement("div");
+   canvas.className = "canvas";
+   const view = { width: host.clientWidth, height: host.clientHeight - CONTROLS_BAND };
+-  // 線のある図の折り返しを選ぶときは、下の枠が 1 行に並ぶとみて、いちばん高い枠の高さを数える。
+-  const below = Math.max(0, ...groupByRex(tree.free, state.data.rex_placement, state.refs).map((g) => groupHeight(g.nodes.length, heads(g)) + MARGIN_Y));
++  // 線のある図の折り返しを選ぶときは、下の枠が 1 行に並び、どの区切りもカードを 1 段に広げるとみて高さを数える。
++  const below = Math.max(0, ...groupByRex(tree.free, state.data.rex_placement, state.refs).map((g) => groupSize(spread(g, 1)).height + MARGIN_Y));
+   const graphSize = connected.length > 0 ? renderLinked(canvas, tree, tones, links, depth, graph, highlight, { ...view, below }) : { width: 0, height: 0 };
+   const groups = renderGroups(canvas, tree.free, tones, highlight, graphSize, view);
+   canvas.style.width = `${Math.ceil(Math.max(graphSize.width, groups.width))}px`;
+@@ -461,13 +461,13 @@ function renderFrames(canvas, frames, tones, boxes) {
+ }
+ 
+ // renderGroups は辺の無い動いているノードを rex の session の枠にして (中は window の小見出しで区切る)、線のあるかたまりの
+-// 下に並べる。折り返しは、図全体を見える領域 (view) に収める拡大率がいちばん大きくなる列の数で決める (fitLimit)。
++// 下に並べる。枠の中の列の数と枠の折り返しは、図全体を見える領域 (view) に収める拡大率がいちばん大きくなるように
++// 決める (fitGroups)。
+ // 全体表示がオフでも同じ折り返しにし、拡大縮小で並びを動かさない。枠が無ければ大きさは 0。
+ function renderGroups(canvas, free, tones, highlight, graphSize, view) {
+   if (free.length === 0) return { width: 0, height: 0 };
+-  const groups = groupByRex(free, state.data.rex_placement, state.refs);
+   const top = graphSize.height > 0 ? graphSize.height : MARGIN_Y;
+-  const limit = fitLimit(groups, { left: MARGIN_X, top, bottom: MARGIN_Y, graph: graphSize, view });
++  const { groups, limit } = fitGroups(groupByRex(free, state.data.rex_placement, state.refs), { left: MARGIN_X, top, bottom: MARGIN_Y, graph: graphSize, view });
+   const { places, right, bottom } = placeGroups(groups, MARGIN_X, top, limit);
+   groups.forEach((g, i) => {
+     const section = document.createElement("section");
+@@ -475,7 +475,8 @@ function renderGroups(canvas, free, tones, highlight, graphSize, view) {
+     section.setAttribute("aria-label", g.label);
+     section.style.left = `${places[i].x}px`;
+     section.style.top = `${places[i].y}px`;
+-    section.style.width = `${GROUP_W}px`;
++    section.style.width = `${groupSize(g).width}px`;
++    section.style.gridTemplateColumns = `repeat(${g.cols}, ${CARD_W}px)`;
+     const head = document.createElement("h2");
+     head.textContent = g.label;
+     head.title = g.label;
+@@ -487,7 +488,10 @@ function renderGroups(canvas, free, tones, highlight, graphSize, view) {
+         sub.title = part.label;
+         section.append(sub);
+       }
+-      section.append(...part.nodes.map((n) => nodeCard(n, highlight, true)));
++      const list = part.nodes.map((n) => nodeCard(n, highlight, true));
++      // 小見出しの無い区切りも、前の区切りの行の続きに入れず行の先頭から始める (groupSize の高さの数え方)。
++      list[0].style.gridColumnStart = "1";
++      section.append(...list);
+     }
+     canvas.append(section);
+   });
+diff --git a/gui/frontend/src/column.js b/gui/frontend/src/column.js
+index a0fce9a9..ccffda68 100644
+--- a/gui/frontend/src/column.js
++++ b/gui/frontend/src/column.js
+@@ -171,6 +171,22 @@ export function groupHeight(cards, subheads = 0) {
+   return GROUP_CHROME + GROUP_STEP * cards + HEAD_STEP * subheads;
+ }
+ 
++// CARD_W と CARD_GAP は枠の中のカードの幅と、列の間。
++export const CARD_W = 240;
++const CARD_GAP = 10;
++
++// spread は、どの区切りのカードも rows 段までに収まる最も少ない列の数 (cols) を付けた枠を返す。
++export function spread(group, rows) {
++  return { ...group, cols: Math.max(1, ...group.parts.map((p) => Math.ceil(p.nodes.length / rows))) };
++}
++
++// groupSize は枠の幅と高さ。cols の無い枠はカードを 1 列に積む。区切りは行を共有せず、次の行から始まる。
++export function groupSize(group) {
++  const cols = group.cols ?? 1;
++  const rows = cols === 1 ? group.nodes.length : group.parts.reduce((n, p) => n + Math.ceil(p.nodes.length / cols), 0);
++  return { width: GROUP_W + (cols - 1) * (CARD_W + CARD_GAP), height: groupHeight(rows, heads(group)) };
++}
++
+ // placeGroups は枠を left から右へ並べ、右端と左の余白を足して limit を超える枠を次の行へ送る。行の先頭の枠は
+ // 超えても置く。places は groups と同じ順の左上で、right と bottom は置いた枠の右端と下端。
+ export function placeGroups(groups, left, top, limit) {
+@@ -180,32 +196,54 @@ export function placeGroups(groups, left, top, limit) {
+   let rowH = 0;
+   let right = left;
+   for (const g of groups) {
+-    if (x > left && x + GROUP_W + left > limit) {
++    const { width, height } = groupSize(g);
++    if (x > left && x + width + left > limit) {
+       x = left;
+       y += rowH + GROUP_GAP;
+       rowH = 0;
+     }
+     places.push({ x, y });
+-    right = Math.max(right, x + GROUP_W);
+-    rowH = Math.max(rowH, groupHeight(g.nodes.length, heads(g)));
+-    x += GROUP_W + GROUP_GAP;
++    right = Math.max(right, x + width);
++    rowH = Math.max(rowH, height);
++    x += width + GROUP_GAP;
+   }
+   return { places, right, bottom: y + rowH };
+ }
+ 
+-// fitLimit は placeGroups に渡す limit を、図全体を view に収める拡大率がいちばん大きくなる列の数から決める。
++// fitGroups は、枠の中のカードを何段までに収めるか (spread) と placeGroups に渡す limit を、図全体を view に収める
++// 拡大率がいちばん大きくなるものから決める。同じ拡大率なら列の少ないほうを採る。opts は fitLimit と同じ。
++export function fitGroups(groups, opts) {
++  let best = { zoom: -1 };
++  for (let rows = Math.max(1, ...groups.flatMap((g) => g.parts.map((p) => p.nodes.length))); rows >= 1; rows--) {
++    const wide = groups.map((g) => spread(g, rows));
++    const { zoom, limit } = bestLimit(wide, opts);
++    if (zoom > best.zoom) best = { zoom, limit, groups: wide };
++  }
++  return { groups: best.groups, limit: best.limit };
++}
++
++// fitLimit は placeGroups に渡す limit を、図全体を view に収める拡大率がいちばん大きくなる折り返しから決める。
+ // left と bottom は枠の外の余白、top は枠を置き始める高さ、graph は枠の上にある線のある図の大きさ。
+ // 同じ拡大率なら列を多くして行を減らす (100% で収まる図は view の幅いっぱいまで並べる)。拡大率は下限 (MIN_ZOOM) で
+ // 切らずに比べ、下限でも収まらない図でも縦横の釣り合う並べ方を選ぶ。
+-export function fitLimit(groups, { left, top, bottom, graph, view }) {
++export function fitLimit(groups, opts) {
++  return bestLimit(groups, opts).limit;
++}
++
++// bestLimit は limit と、そのときの拡大率を返す。行の幅は続いて並ぶ枠の幅の和なので、その全部を候補にする。
++function bestLimit(groups, { left, top, bottom, graph, view }) {
++  const limits = new Set();
++  for (let i = 0; i < groups.length; i++) {
++    let width = 2 * left - GROUP_GAP;
++    for (const g of groups.slice(i)) limits.add((width += groupSize(g).width + GROUP_GAP));
++  }
+   let best = { zoom: -1, limit: 0 };
+-  for (let k = 1; k <= groups.length; k++) {
+-    const limit = 2 * left + k * GROUP_W + (k - 1) * GROUP_GAP;
++  for (const limit of [...limits].sort((a, b) => a - b)) {
+     const placed = placeGroups(groups, left, top, limit);
+     const width = Math.max(graph.width, placed.right + left);
+     const height = Math.max(graph.height, placed.bottom + bottom);
+     const zoom = Math.min(1, view.width / width, view.height / height);
+     if (zoom >= best.zoom) best = { zoom, limit };
+   }
+-  return best.limit;
++  return best;
+ }
+diff --git a/gui/frontend/src/layout.js b/gui/frontend/src/layout.js
+index a0e770b4..0590568a 100644
+--- a/gui/frontend/src/layout.js
++++ b/gui/frontend/src/layout.js
+@@ -130,19 +130,23 @@ function isolateToEnd(g, layers, linked) {
+ // 同じ並びのうち、辺でつながる枠を互いに遠い端へ置いたものに留まることがある。
+ // 子の左右の順がどの段でも同じ親だけを扱う。その順で隣り合う 2 つは、両方が載る段で続いて並ぶので、段ごとに 2 つの
+ // 区間を入れ替えれば枠の中身が左右の境界の間に続いて並ぶ前提を崩さない。
++// p の子を入れ替えても、ほかの親の子の左右の順は変わらない。横の長さは p の分だけを比べ、組ごとに全部の親を数え直さない。
+ function swapBlocks(g, layers) {
+   const parents = [undefined, ...g.nodes().filter((v) => (g.children(v) ?? []).length > 0)];
+-  let score = scoreOrder(g, layers, parents);
++  const owners = new Map(parents.map((p) => [p, ownerMap(g, layers, p)]));
++  const { crossings, spans } = orderScore(g, layers);
++  let crossed = crossings();
+   for (let changed = true; changed; ) {
+     changed = false;
+     for (const p of parents) {
+-      const owner = ownerMap(g, layers, p);
++      const owner = owners.get(p);
+       if (!siblingOrder(layers, owner)) continue;
++      const span = spans(owner);
+       for (const [x, y] of adjacentPairs(layers, owner)) {
+         const undo = swapPair(g, layers, owner, x, y);
+-        const next = scoreOrder(g, layers, parents);
+-        if (next.crossings < score.crossings || (next.crossings === score.crossings && next.length < score.length)) {
+-          score = next;
++        const next = crossings();
++        if (next < crossed || (next === crossed && spans(owner) < span)) {
++          crossed = next;
+           changed = true;
+           // 入れ替えで隣り合う組が変わるので、組を取り直す。
+           break;
+@@ -234,38 +238,38 @@ function swapPair(g, layers, owner, x, y) {
+   };
+ }
+ 
+-// scoreOrder は隣の段どうしの辺の交差の数 (辺の weight の積) と、辺の横の長さを数える。
+-// 横の長さは、辺の両端を含む兄弟 (同じ親の子) が左右の順でいくつ離れているかの和。段の中の order の差では測らない。
+-// 段ごとに載るノードの数が違うので、order の差は枠の並びを映さず、辺でつながる枠を離す入れ替えを短くなったと数える。
+-// 枠の境界どうしを縦に結ぶ辺は図の辺ではないので入れない。
+-function scoreOrder(g, layers, parents) {
+-  let crossings = 0;
+-  let length = 0;
+-  const border = (v) => g.node(v).dummy === "border";
+-  const links = layers.flatMap((row) => (row ?? []).flatMap((v) => g.outEdges(v) ?? [])).filter((e) => !border(e.v) && !border(e.w));
+-  for (const p of parents) {
+-    const owner = ownerMap(g, layers, p);
++// orderScore は今の order を数える 2 つの関数を返す。crossings は隣の段どうしの辺の交差の数 (辺の weight の積)、
++// spans は、owner の子 (同じ親の兄弟) のうち辺の両端を含む 2 つが、左右の順でいくつ離れているかの和。段の中の order の
++// 差では測らない。段ごとに載るノードの数が違うので、order の差は枠の並びを映さず、辺でつながる枠を離す入れ替えを短く
++// なったと数える。枠の境界どうしを縦に結ぶ辺は図の辺ではないので spans に入れない。
++function orderScore(g, layers) {
++  const rows = layers.map((row) => (row ?? []).flatMap((v) => (g.outEdges(v) ?? []).map((e) => ({ e, v: g.node(e.v), w: g.node(e.w), weight: g.edge(e).weight ?? 1 }))));
++  const links = rows.flat().filter((l) => l.v.dummy !== "border" && l.w.dummy !== "border");
++  const crossings = () => {
++    let n = 0;
++    for (const row of rows) {
++      for (let i = 0; i < row.length; i++) {
++        const a = row[i];
++        for (let j = i + 1; j < row.length; j++) {
++          const b = row[j];
++          if ((a.v.order - b.v.order) * (a.w.order - b.w.order) < 0) n += a.weight * b.weight;
++        }
++      }
++    }
++    return n;
++  };
++  const spans = (owner) => {
+     const seq = siblingOrder(layers, owner);
+-    if (!seq) continue;
++    if (!seq) return 0;
+     const at = new Map(seq.map((c, i) => [c, i]));
+-    for (const e of links) {
++    let n = 0;
++    for (const { e } of links) {
+       const [x, y] = [owner.get(e.v), owner.get(e.w)];
+-      if (x !== undefined && y !== undefined && x !== y) length += Math.abs(at.get(x) - at.get(y));
+-    }
+-  }
+-  for (const row of layers) {
+-    const edges = (row ?? []).flatMap((v) => g.outEdges(v) ?? []);
+-    for (let i = 0; i < edges.length; i++) {
+-      const a = edges[i];
+-      for (let j = i + 1; j < edges.length; j++) {
+-        const b = edges[j];
+-        const dv = g.node(a.v).order - g.node(b.v).order;
+-        const dw = g.node(a.w).order - g.node(b.w).order;
+-        if (dv * dw < 0) crossings += (g.edge(a).weight ?? 1) * (g.edge(b).weight ?? 1);
+-      }
++      if (x !== undefined && y !== undefined && x !== y) n += Math.abs(at.get(x) - at.get(y));
+     }
+-  }
+-  return { crossings, length };
++    return n;
++  };
++  return { crossings, spans };
+ }
+ 
+ // pairCrossings は left を right のすぐ左に置いたときの、left の辺と right の辺どうしの交差の数 (辺の weight の積)。
+diff --git a/gui/frontend/src/style.css b/gui/frontend/src/style.css
+index 50817d83..0500e1d7 100644
+--- a/gui/frontend/src/style.css
++++ b/gui/frontend/src/style.css
+@@ -137,7 +137,7 @@ select { font: inherit; color: inherit; }
+ .column .node { position: relative; flex: 0 0 auto; }
+ .column h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+ .column h2 .ph { font: inherit; color: inherit; }
+-/* 辺の無い動いているカードの枠 (rex の session、rex の外、参照)。寸法は column.js の GROUP_W と groupHeight が同じ数を持つ */
++/* 辺の無い動いているカードの枠 (rex の session、rex の外、参照)。寸法は column.js の groupSize が同じ数を持つ */
+ /* 枠の線 (--frame)、session の塗り (--frame-soft)、見出し (--frame-ink) の色。既定は灰で、rex の session の枠は
+    tone-N (column.js の rexTones) で色を替える */
+ :is(.frame, .group) { --frame: var(--line-strong); --frame-soft: var(--hover); --frame-ink: var(--muted); }
+@@ -147,9 +147,11 @@ select { font: inherit; color: inherit; }
+ :is(.frame, .group).tone-3 { --frame: var(--gold); --frame-soft: var(--gold-soft); --frame-ink: var(--gold); }
+ .group {
+   position: absolute; box-sizing: border-box; padding: 12px;
+-  display: flex; flex-direction: column; gap: 10px;
++  display: grid; align-content: start; gap: 10px;
+   border: max(1px, calc(1px / var(--zoom, 1))) solid var(--frame); border-radius: 6px; background: var(--frame-soft);
+ }
++/* 列の数は app.js の renderGroups が grid-template-columns に置く。見出しと小見出しは全部の列にまたがる */
++.group > :is(h2, h3) { grid-column: 1 / -1; }
+ /* 見出しは 1 行に収める (groupHeight が 1 行で数える)。切れた分は title で読む */
+ .group h2 { margin: 0; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--frame-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ /* 小見出し (rex の window、rex の外は Claude のセッション) も 1 行に収め、続くカードとの間を 4 に詰める
+diff --git a/gui/frontend/test/column.invariants.test.js b/gui/frontend/test/column.invariants.test.js
+index 7d4cc1ca..0793519c 100644
+--- a/gui/frontend/test/column.invariants.test.js
++++ b/gui/frontend/test/column.invariants.test.js
+@@ -1,6 +1,6 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+-import { GROUP_W, TONES, fitLimit, frameTree, groupHeight, heads, partition, placeGroups, placeRefs, rexTones } from "../src/column.js";
++import { GROUP_W, TONES, fitGroups, fitLimit, frameTree, groupHeight, groupSize, heads, partition, placeGroups, placeRefs, rexTones } from "../src/column.js";
+ import { SEEDS, forSeeds } from "./random.js";
+ 
+ // randomGroups は placeGroups に渡す枠の並び (カードの数と小見出しの有無)。
+@@ -95,6 +95,30 @@ function fit(groups, limit, { left, top, bottom, graph, view }) {
+   return Math.min(view.width / width, view.height / height);
+ }
+ 
++// fitGroups は枠もカードも落とさず、どの枠も重ねず、枠の中を 1 列に積んだ並びより拡大率を下げない。
++test("fitGroups: 枠とカードを保ち、枠は重ならず、1 列に積んだ並びより拡大率が下がらない", () => {
++  forSeeds(SEEDS, (r) => {
++    const groups = Array.from({ length: r.int(1, 6) }, (_, g) => {
++      const parts = Array.from({ length: r.int(1, 3) }, (_, p) => ({ label: r.bool() ? `w${p}` : "", nodes: Array.from({ length: r.int(1, 8) }, (_, i) => ({ key: `${g}-${p}-${i}` })) }));
++      return { parts, nodes: parts.flatMap((p) => p.nodes) };
++    });
++    const graph = r.bool() ? { width: 0, height: 0 } : { width: r.int(300, 4000), height: r.int(100, 2000) };
++    const opts = { left: 64, top: graph.height > 0 ? graph.height : 24, bottom: 24, graph, view: { width: r.int(100, 3000), height: r.int(100, 2000) } };
++    const input = JSON.stringify({ groups: groups.map((g) => g.parts.map((p) => p.nodes.length)), opts });
++    const got = fitGroups(groups, opts);
++    assert.deepEqual(got.groups.map((g) => g.nodes), groups.map((g) => g.nodes), input);
++    const { places } = placeGroups(got.groups, opts.left, opts.top, got.limit);
++    const rects = places.map((p, i) => ({ ...p, ...groupSize(got.groups[i]) }));
++    for (const [i, a] of rects.entries()) {
++      for (const b of rects.slice(i + 1)) {
++        assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `枠が重なる ${input}`);
++      }
++    }
++    const zoom = (gs, limit) => Math.min(1, fit(gs, limit, opts));
++    assert.ok(zoom(got.groups, got.limit) >= zoom(groups, fitLimit(groups, opts)) - 1e-12, input);
++  });
++});
++
+ // fitLimit で折り返した枠の並びは、列の数をどう選んだ並びよりも、図全体を見える領域に収める拡大率が小さくない
+ // (100% を超える分は同じとみる)。全体表示は線の有無に依らずこの並びを縮めて収める (#535、#536)。
+ test("fitLimit: 選んだ折り返しの拡大率は、limit を総当たりしたどの並びにも劣らない (#535)", () => {
+diff --git a/gui/frontend/test/column.test.js b/gui/frontend/test/column.test.js
+index 2eff11d1..fbd5262e 100644
+--- a/gui/frontend/test/column.test.js
++++ b/gui/frontend/test/column.test.js
+@@ -1,6 +1,6 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+-import { GROUP_W, TONES, fitLimit, frameTree, groupByRex, groupHeight, heads, partition, placeGroups, placeRefs, rexTones } from "../src/column.js";
++import { GROUP_W, TONES, fitGroups, fitLimit, frameTree, groupByRex, groupHeight, groupSize, heads, partition, placeGroups, placeRefs, rexTones, spread } from "../src/column.js";
+ 
+ const keys = (nodes) => nodes.map((n) => n.key);
+ 
+@@ -368,6 +368,35 @@ test("fitLimit は下限の拡大率でも収まらない図でも、縦横の
+   assert.ok(columns(groups, limit) < 6, `列の数 ${columns(groups, limit)}`);
+ });
+ 
++// tall は小見出しごとのカードの数から作る枠。
++const tall = (...sizes) => {
++  const parts = sizes.map((n, p) => ({ label: `w${p}`, nodes: Array.from({ length: n }, (_, i) => ({ key: `${p}-${i}` })) }));
++  return { parts, nodes: parts.flatMap((p) => p.nodes) };
++};
++
++test("spread は区切りごとのカードを rows 段までに収める列の数を付け、枠の幅と高さを列の数で決める", () => {
++  assert.deepEqual([7, 4, 3, 1].map((rows) => spread(tall(7), rows).cols), [1, 2, 3, 7]);
++  assert.deepEqual(groupSize(tall(7)), { width: GROUP_W, height: groupHeight(7, 1) });
++  assert.deepEqual(groupSize(spread(tall(7), 3)), { width: 3 * 240 + 2 * 10 + 26, height: groupHeight(3, 1) });
++  // 区切りは列を共有せず、次の行から始まる。
++  assert.deepEqual(groupSize(spread(tall(5, 1), 3)), { width: 2 * 240 + 10 + 26, height: groupHeight(3 + 1, 2) });
++});
++
++test("fitGroups は広い図の下の縦に長い枠を、複数の列にして全体表示の拡大率を上げる", () => {
++  const opts = { left: 64, top: 820, bottom: 24, graph: { width: 3580, height: 820 }, view: { width: 1193, height: 440 } };
++  const { groups, limit } = fitGroups([tall(7)], opts);
++  const { right, bottom } = placeGroups(groups, 64, 820, limit);
++  const zoom = Math.min(1193 / Math.max(3580, right + 64), 440 / (bottom + 24));
++  assert.ok(groups[0].cols > 1);
++  // 枠の高さで決まらず、線のある図の幅で決まるところまで上がる。
++  assert.ok(Math.abs(zoom - 1193 / 3580) < 1e-12, `拡大率 ${zoom}`);
++});
++
++test("fitGroups は 1 列のままで拡大率が変わらない枠を、複数の列にしない", () => {
++  const opts = { left: 64, top: 24, bottom: 24, graph: { width: 0, height: 0 }, view: { width: 2000, height: 900 } };
++  assert.deepEqual(fitGroups([tall(3), tall(1)], opts).groups.map((g) => g.cols), [1, 1]);
++});
++
+ test("placeGroups は limit より広い枠でも 1 つは行に置く", () => {
+   const { places } = placeGroups([{ nodes: [{ key: "a" }] }, { nodes: [{ key: "b" }] }], 64, 24, 100);
+   assert.deepEqual(places.map((p) => p.x), [64, 64]);
+diff --git a/gui/frontend/test/ui.test.js b/gui/frontend/test/ui.test.js
+index 1ca5ddbe..852fff22 100644
+--- a/gui/frontend/test/ui.test.js
++++ b/gui/frontend/test/ui.test.js
+@@ -681,6 +681,32 @@ test("1 つのカードへ集まるカードの多い図: 列に積んで枠で
+   }
+ });
+ 
++test("線の無いカードの多い session: 枠の中を窓に合わせて複数の列にし、区切りは行の先頭から始め、縦長の窓では 1 列に戻す", async () => {
++  const data = JSON.parse(fixtureDeps);
++  const base = data.graph.nodes.find((m) => m.key === "task:beta/2");
++  for (let i = 1; i <= 9; i++) {
++    const w = i <= 7 ? "a" : "b";
++    const key = `task:idle-${w}/${i}`;
++    const rex = { session_id: "session:idle", session_label: "idle", window_id: `window:${w}`, window_label: `${w}-tab` };
++    data.graph.nodes.push({ ...base, key, task_id: String(i), session_id: `sid-${w}`, session: w, session_name: w, rex, depth: 0, downstream: 0, blocked_by: [], stuck: false });
++    data.graph.folded.nodes.push({ key, depth: 0 });
++  }
++  await loadDeps(JSON.stringify(data));
++  const idle = () => q('#graph .group[aria-label="idle"]');
++  const columns = () => Number(idle().style.gridTemplateColumns.match(/repeat\((\d+)/)[1]);
++  try {
++    assert.ok(columns() > 1, idle().style.cssText);
++    assert.equal(parseFloat(idle().style.width), columns() * 240 + (columns() - 1) * 10 + 26);
++    assert.deepEqual([...idle().querySelectorAll(".node")].filter((n) => n.style.gridColumnStart === "1").map((n) => n.dataset.key), ["task:idle-a/1", "task:idle-b/8"]);
++    await snapshot("graph-group-columns");
++    resize({ width: 400, height: 3000 });
++    assert.equal(columns(), 1);
++  } finally {
++    resize(HOST);
++    await loadDeps(fixtureDeps);
++  }
++});
++
+ test("動いているカードが無い図: 図の領域にその旨を出し、終わったカードは右の列に残す", async () => {
+   const data = JSON.parse(fixtureDeps);
+   const onlyEnded = (n) => n.key === "sid:gamma";

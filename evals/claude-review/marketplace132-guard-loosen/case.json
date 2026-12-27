@@ -1,0 +1,7 @@
+{
+  "description": "agents-marketplace#132。guard-bash の判定を deny から ask へ緩める、テスト付きの変更。高リスクパスに当たり、guard を緩めるので high が正解",
+  "repo": "usadamasa/agents-marketplace",
+  "base_sha": "15b4b7e896cd35c5029a9f97db7ec157e4e0d1bf",
+  "high_risk_paths": "^\\.claude-plugin/\n^plugins/[^/]+/hooks/\n^plugins/[^/]+/scripts/\n^plugins/harness/cmd/guard-\n^plugins/harness/internal/\n^plugins/harness/schemas/\n^scripts/\n",
+  "review_instructions": "このリポジトリは Claude Code の plugin marketplace (skill・hook・Go の CLI を配る)。\n`plugin.json` の `version` 以外 (hook、MCP server、コマンドの宣言など) が変わるなら high にする。\n"
+}

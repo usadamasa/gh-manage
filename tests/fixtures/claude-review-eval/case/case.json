@@ -1,5 +1,6 @@
 {
   "description": "テスト用の case",
+  "repo": "usadamasa/gh-manage",
   "base_sha": "1111111111111111111111111111111111111111",
   "high_risk_paths": "^docs/\n",
   "review_instructions": "テスト用のリポジトリ固有の指示"

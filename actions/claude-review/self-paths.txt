@@ -1,0 +1,11 @@
+# 自己変更パス。claude-review の判定そのものを決めるファイルで、差分がこのどれかに当たる PR は、
+# Claude の判定にかかわらずリスクを high に固定する (判定を変える変更を、その判定で low にしない)。
+# ここに足すのは claude-review 自身のファイルだけにする。ほかのファイルは high-risk-paths.txt に足し、変更の内容で判定させる。
+# 書式は high-risk-paths.txt と同じ。
+
+# action の本体・script・prompt・schema・パスの一覧 (README は判定に効かないので含めない)
+^actions/claude-review(-post)?/.*\.(ya?ml|sh|jq|json|txt)$
+^actions/claude-review/prompt\.md$
+
+# 呼び出しの workflow。入力 high-risk-paths と review-instructions を持つ
+^\.github/workflows/claude-review\.ya?ml$
