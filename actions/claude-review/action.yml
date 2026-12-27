@@ -13,7 +13,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   high-risk-paths:
-    description: 'Extra newline-separated extended regexes (grep -Ei) for paths that force the risk to high'
+    description: 'Extra newline-separated extended regexes (grep -Ei) for paths whose changes Claude must check for behavior changes'
     required: false
     default: ''
   review-instructions:
@@ -29,7 +29,7 @@ outputs:
     description: 'low or high'
     value: ${{ steps.verdict.outputs.risk }}
   source:
-    description: 'Where the risk came from: path, claude or error'
+    description: 'Where the risk came from: path (the diff changes claude-review itself), claude or error'
     value: ${{ steps.verdict.outputs.source }}
   head-sha:
     description: 'Head SHA of the pull request that was reviewed'
@@ -88,6 +88,7 @@ runs:
       shell: bash
       env:
         FORCED_PATHS: ${{ steps.prepare.outputs.forced-paths }}
+        HIGH_RISK_PATHS: ${{ steps.prepare.outputs.high-risk-paths }}
         SKIP_REASON: ${{ steps.prepare.outputs.skip-reason }}
         CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
         STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt

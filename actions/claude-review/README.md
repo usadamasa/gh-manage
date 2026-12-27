@@ -8,10 +8,15 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
   PR の head は checkout も実行もしない
 - Claude が読めるのは作業ディレクトリ (呼び出し側が checkout した base) だけで、Read・Grep・Glob に限る。
   `.git`・`/proc`・`/tmp`・`$RUNNER_TEMP` は名指しでも塞ぐ
-- リスクは fail-closed で決める。固定パスに触れず、schema の検証を通った Claude の `low` だけが `low` になる。
+- リスクは変更の内容で決める。Claude が `low` にするのは、挙動が変わらない変更と、テスト付きの画面表示だけの変更のように
+  壊れても戻しやすい変更。基準は [prompt.md](prompt.md) の `risk` の節にある
+- 実行されるファイルと設定 (高リスクパス、[high-risk-paths.txt](high-risk-paths.txt)) に触れたら、当たったパスを Claude に渡し、
+  実行・権限・依存・配布の挙動が変わるかを確かめさせる。触れただけでは `high` にしない。
+  hook や CI のファイルでも、コメントだけの変更なら `low` になりうる
+- fail-closed で決める。schema の検証を通った Claude の `low` だけが `low` になる。
   token が無い、差分が大きすぎる、Claude が失敗したときは `high` (`source: error`)
-- 固定パスは実行されるファイルと設定 ([high-risk-paths.txt](high-risk-paths.txt))。
-  指示の md (CLAUDE.md、SKILL.md など) は含めず、文言だけの変更かを Claude に判定させる
+- claude-review 自身の判定を決めるファイル (自己変更パス、[self-paths.txt](self-paths.txt)) を変える PR だけは、
+  Claude の判定にかかわらず `high` に固定する (`source: path`)
 - 結果は計測用で、どこもゲートしない (approve も request changes もせず、status は常に `success`)
 
 ## 呼び方
@@ -19,8 +24,8 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
 ### 呼び出し側の workflow
 
 ラベル `claude-review` を付けた PR だけをレビューする。Claude を呼ぶ job (`judge`) には読み取りの権限だけを渡し、
-書き込みは別の job (`post`) で行う。`high-risk-paths` と `review-instructions` は workflow に書くので、
-それを変える PR は共通の固定パス `^\.github/` で `high` になる。
+書き込みは別の job (`post`) で行う。`high-risk-paths` と `review-instructions` は workflow に書く。
+workflow のファイル名は `claude-review.yaml` か `claude-review.yml` にする。それを変える PR は自己変更パスで `high` になる。
 例の `high-risk-paths` と `review-instructions` は agents-marketplace のもの。
 
 ```yaml
@@ -97,14 +102,14 @@ jobs:
 | --- | --- |
 | `claude-code-oauth-token` | claude-code-action の OAuth トークン。空なら Claude を呼ばず `high` |
 | `github-token` | compare API と claude-code-action に渡す読み取りの token。既定は `github.token` |
-| `high-risk-paths` | 固定パスに足す、リポジトリ固有のパターン (改行区切りの `grep -Ei` の正規表現)。壊れた正規表現は step を失敗させる |
+| `high-risk-paths` | 高リスクパスに足す、リポジトリ固有のパターン (改行区切りの `grep -Ei` の正規表現)。当たっただけでは `high` にならない。必ず `high` にしたい変更は `review-instructions` に書く。壊れた正規表現は step を失敗させる |
 | `review-instructions` | prompt の差分の前に足す、リポジトリ固有の指示 |
 
 | 出力 | 内容 |
 | --- | --- |
 | `verdict` | レビュー、リスク、費用をまとめた 1 行の JSON。`claude-review-post` の入力 |
 | `risk` | `low` か `high` |
-| `source` | リスクの出どころ。`path` (固定パス)、`claude`、`error` |
+| `source` | リスクの出どころ。`path` (自己変更パス)、`claude`、`error` |
 | `head-sha` | レビューした PR の head SHA |
 
 ### claude-review-post の入力
@@ -169,14 +174,14 @@ private のリポジトリでは `pull_request_target` が既定の policy で�
    - レビューのコメント: 下の「コメントの見た目」
    - head SHA の commit status `claude-review`: description に `risk: <リスク> (<出どころ>)`
 3. ラベル `risk: low` か `risk: high` が付く (反対側が付いていれば外れる)
-   - `risk: low`: 固定パスに触れず、Claude が人のレビューを経ずにマージしてよいと判定した
-   - `risk: high`: 人のレビューが要る。固定パスに触れた、Claude が high と判定した、判定に失敗した、のどれか
+   - `risk: low`: Claude が人のレビューを経ずにマージしてよいと判定した
+   - `risk: high`: 人のレビューが要る。Claude が high と判定した、claude-review 自身を変えた、判定に失敗した、のどれか
 4. push の後にもう一度頼むときは、`claude-review` を付け直す。前のレビューのコメントは `OUTDATED` で隠れ、最新の 1 件だけが見える
 
 ラベルは最後にレビューした head SHA の判定で、その後の push では変わらない。今の head の判定は commit status で見る。
 
 prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`.github/workflows/claude-review-eval.yaml`) で、
-変更した ref の prompt を `evals/claude-review/` の case に回して main と比べる。
+変更した ref の prompt を `evals/claude-review/` の case に回して main と比べる。`repo` が gh-manage でない case は、public のリポジトリのものだけを置ける。
 
 ### コメントの見た目
 
@@ -185,7 +190,7 @@ prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`
 1. 見出しの行: risk と must・should・nit の件数のバッジ、レビューした commit、run へのリンク
 2. 要約の alert: risk が high か must がある (レビューを得られなかったときを含む) と `CAUTION`、
    should があると `WARNING`、それ以外は `NOTE`
-3. `Risk`: 判定の理由。固定パスに当たったときは、その一覧を畳んで添える
+3. `Risk`: 判定の理由。高リスクパスに当たったときは、判定によらずその一覧を畳んで添える
 4. `Findings`: must → should → nit の順の表。場所はレビューした SHA の行へのリンク
 5. `Suggestions`: 表と同じ順の直し方を畳んで置く
 
@@ -210,10 +215,10 @@ gh api "repos/<owner>/<repo>/pulls/<number>/reviews" \
 | `risk`、`source`、`claude_risk`、`risk_reason` | リスクの判定と出どころ (`claude`、`path`、`error`)、Claude の判定、理由 |
 | `summary`、`review_error` | 要約と、レビューを得られなかった理由 (得られたら空) |
 | `findings` | `severity`・`aspect`・`path`・`line` (数値か `null`)・`problem`・`suggestion`。表と同じ順 |
-| `paths` | 当たった固定パス |
+| `paths` | 当たった高リスクパス (自己変更パスを含む)。`low` のときも入る |
 | `run` | run の URL |
 | `omitted_findings` | 本文の上限のため JSON から落とした指摘の件数 (重さの低い側から落とす)。ふつうは `0` |
-| `truncated` | 本文の上限のため、要約・理由・固定パスを切り詰めたら `true` |
+| `truncated` | 本文の上限のため、要約・理由・高リスクパスを切り詰めたら `true` |
 | `round`、`max_rounds` | 今回を含めたレビューの番号 (claude-review が書いたレビューを、隠したものも含めて数える) と上限 |
 | `agent_instruction` | エージェントが次にすること。下の表 |
 | `cost_usd`、`num_turns`、`duration_ms`、`model` | レビューの費用 (USD)、ターン数、時間 (ms)、モデル。claude-code-action の `execution_file` から取り、取れなければ `null` |

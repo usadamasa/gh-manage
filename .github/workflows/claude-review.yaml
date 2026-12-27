@@ -38,7 +38,8 @@ jobs:
         uses: $/actions/claude-review
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # 共有の action は他のリポジトリで動き、settings/ は apply で全リポジトリの設定を書き換える
+          # 共有の action は他のリポジトリで動き、settings/ は apply で全リポジトリの設定を書き換える。
+          # 当たっただけでは high にならず、変更の内容で判定される
           high-risk-paths: |
             ^actions/
             ^settings/

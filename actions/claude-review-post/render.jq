@@ -117,7 +117,7 @@ def body($findings; $n; $data):
   | join("\n");
 
 def clip($n): if length > $n then .[0:$n] + "…" else . end;
-# 最後の手段。文を切り詰め、固定パスを先頭の 50 件にする。人向けと JSON の両方に掛ける
+# 最後の手段。文を切り詰め、高リスクパスを先頭の 50 件にする。人向けと JSON の両方に掛ける
 def clipped:
   .summary |= clip(1000) | .risk_reason |= clip(1000) | .review_error |= clip(1000)
   | .paths |= (.[0:50] | map(clip(200)));

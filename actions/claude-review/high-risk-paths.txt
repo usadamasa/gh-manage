@@ -1,9 +1,10 @@
-# 差分がこのどれかに当たる PR は、Claude のレビューの結果にかかわらずリスクを high に固定する。
-# 対象は実行されるファイルと設定。指示の文章 (CLAUDE.md、AGENTS.md、skill と references の md) は含めず、
-# 文言だけの変更か規則を変える変更かを Claude に判定させる。
+# 高リスクパス。差分が当たったファイルの一覧を prompt に渡し、実行・権限・依存・配布の挙動が変わるかを Claude に見させる。
+# 当たっただけでは high にせず、コメントだけの変更などは low になりうる。当たっただけで high に固定するのは self-paths.txt だけ。
+# 対象は実行されるファイルと設定。指示の文章 (CLAUDE.md、AGENTS.md、skill と references の md) は含めない
+# (文言だけの変更か規則を変える変更かの分け方は prompt.md にある)。
 # どのリポジトリにも共通のパターンだけを置き、リポジトリ固有のものは action の入力 high-risk-paths で足す。
 # 1 行 1 つの拡張正規表現 (grep -Ei)。リポジトリのルートからのパス全体に当てる。# で始まる行と空行は読まない。
-# パターンが 1 つも無いと match-paths.sh は exit 2 で止まる (全ての PR を low 側へ通さない)。
+# パターンが 1 つも無いと match-paths.sh は exit 2 で止まる (一覧が空のまま判定させない)。
 
 # workflow・actions.lock・dependabot と、このレビューを呼ぶ workflow (high-risk-paths の入力を含む)
 ^\.github/

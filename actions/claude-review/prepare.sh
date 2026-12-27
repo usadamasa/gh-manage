@@ -5,9 +5,10 @@
 # 入力 (env): REPO, BASE_SHA, HEAD_SHA, HAS_CLAUDE_TOKEN (true / false), WORK_DIR (絶対パス), GITHUB_OUTPUT
 #             MAX_FILES (既定 300。compare API が返す files の上限), MAX_DIFF_BYTES (既定 60000)
 #             EXTRA_HIGH_RISK_PATHS (high-risk-paths.txt に足すパターン。改行区切り), REVIEW_INSTRUCTIONS (prompt に足す指示)
-# 出力 (GITHUB_OUTPUT): call-claude (true / false), skip-reason, forced-paths, prompt, schema
+# 出力 (GITHUB_OUTPUT): call-claude (true / false), skip-reason, forced-paths, high-risk-paths, prompt, schema
 #
-# 固定パスに触れても Claude のレビューは呼ぶ (リスクを high に固定するのは verdict.sh)。
+# high-risk-paths は当たった高リスクパスで、一覧を prompt に渡して変更の内容を Claude に判定させる。
+# forced-paths はそのうちの自己変更パス (self-paths.txt)。触れても Claude のレビューは呼ぶ (high に固定するのは verdict.sh)。
 # Claude を呼べない理由は skip-reason に書き、exit 0 で終える。
 set -euo pipefail
 
@@ -28,6 +29,7 @@ readonly COMPARE_PATH="repos/$REPO/compare/$BASE_SHA...$HEAD_SHA"
 
 # ファイル一覧を取れた後に決まる。取れる前に終えるときは空のまま書く
 forced_paths=""
+high_risk_paths=""
 
 # 複数行の値を、値に現れない区切りで GITHUB_OUTPUT へ書く
 write_output() {
@@ -44,6 +46,7 @@ finish() {
   printf 'call-claude=%s\n' "$out_call_claude" >> "$GITHUB_OUTPUT"
   write_output skip-reason "$out_skip_reason"
   write_output forced-paths "$forced_paths"
+  write_output high-risk-paths "$high_risk_paths"
   write_output prompt "$out_prompt"
   write_output schema "$schema"
   exit 0
@@ -59,11 +62,13 @@ if ! jq -e '.files | type == "array"' "$WORK_DIR/compare.json" > /dev/null; then
 fi
 
 jq -r '.files[] | .filename, (.previous_filename // empty)' "$WORK_DIR/compare.json" > "$WORK_DIR/files.txt"
-# 共通の固定パスに、呼び出し側のリポジトリ固有のパターンを足して照合する。パターンの誤りは match-paths.sh が
+# 共通の高リスクパスに、自己変更パスと、呼び出し側のリポジトリ固有のパターンを足して照合する。パターンの誤りは match-paths.sh が
 # exit 2 で止め、set -e でこの script も止まる (照合を飛ばして low 側へ通さない)
-cat "$SCRIPT_DIR/high-risk-paths.txt" > "$WORK_DIR/high-risk-paths.txt"
+cat "$SCRIPT_DIR/high-risk-paths.txt" "$SCRIPT_DIR/self-paths.txt" > "$WORK_DIR/high-risk-paths.txt"
 printf '\n%s\n' "$EXTRA_HIGH_RISK_PATHS" >> "$WORK_DIR/high-risk-paths.txt"
-forced_paths=$("$SCRIPT_DIR/match-paths.sh" "$WORK_DIR/high-risk-paths.txt" < "$WORK_DIR/files.txt")
+high_risk_paths=$("$SCRIPT_DIR/match-paths.sh" "$WORK_DIR/high-risk-paths.txt" < "$WORK_DIR/files.txt")
+readonly high_risk_paths
+forced_paths=$("$SCRIPT_DIR/match-paths.sh" "$SCRIPT_DIR/self-paths.txt" < "$WORK_DIR/files.txt")
 readonly forced_paths
 
 file_count=$(jq '.files | length' "$WORK_DIR/compare.json")
@@ -85,11 +90,12 @@ if [ "$HAS_CLAUDE_TOKEN" != true ]; then
   finish false "secret CLAUDE_CODE_OAUTH_TOKEN が未設定で、Claude を呼べない" ""
 fi
 
-# 差分は run ごとに乱数の名前 (128 bit) を付けた <diff-...> 要素に入れる。差分の側は名前を当てられないので、
-# 要素を閉じて続きを指示として読ませることはできない
-tag="diff-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-readonly tag
-prompt="$(sed "s/<diff>/<${tag}>/g" "$SCRIPT_DIR/prompt.md")"
+# 差分と、PR の側が決められるファイル名の一覧は、run ごとに乱数の名前 (128 bit) を付けた <diff-...> と
+# <high-risk-paths-...> の要素に入れる。PR の側は名前を当てられないので、要素を閉じて続きを指示として読ませることはできない
+nonce=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+readonly nonce
+readonly tag="diff-$nonce" paths_tag="high-risk-paths-$nonce"
+prompt="$(sed -e "s/<diff>/<${tag}>/g" -e "s/<high-risk-paths>/<${paths_tag}>/g" "$SCRIPT_DIR/prompt.md")"
 if [ -n "$REVIEW_INSTRUCTIONS" ]; then
   prompt="$prompt
 
@@ -98,6 +104,10 @@ if [ -n "$REVIEW_INSTRUCTIONS" ]; then
 $REVIEW_INSTRUCTIONS"
 fi
 prompt="$prompt
+
+<${paths_tag}>
+${high_risk_paths:-なし}
+</${paths_tag}>
 
 <${tag}>
 $(cat "$WORK_DIR/pr.diff")

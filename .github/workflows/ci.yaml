@@ -39,7 +39,7 @@ jobs:
       - uses: $/actions/verify-actions-lock
 
   # actions/claude-review の配線 (入力・出力と script の呼び出し) を、token を渡さずに動かして確かめる。
-  # Claude は呼ばれず、fail-closed で high になる。出どころは PR が固定パスに触れれば path、触れなければ error。
+  # Claude は呼ばれず、fail-closed で high になる。出どころは PR が claude-review 自身を変えれば path、変えなければ error。
   # compare API に PR の SHA が要るので pull_request だけで動かす
   claude-review-smoke:
     name: Claude review smoke
