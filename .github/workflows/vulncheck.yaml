@@ -26,12 +26,15 @@ jobs:
         run: task vulncheck
 
       # module モードは修正版の無い advisory (x/crypto の GO-2026-5932) で常に落ちるので、
-      # 失敗したステップとして run に残すだけで job は落とさない
+      # 失敗したステップとして run に残すだけで job は落とさない。
+      # symbol で落ちた週も module の結果を見られるよう、前の step の失敗では止めない
       - name: Run govulncheck (module, report only)
+        if: ${{ !cancelled() }}
         continue-on-error: true
         # shell を明示すると pipefail が付き、tee ではなく govulncheck の exit code でステップが失敗する
         shell: bash
         run: task vulncheck:module 2>&1 | tee "$RUNNER_TEMP/vulncheck-module.txt"
 
       - name: Write module results to the job summary
+        if: ${{ !cancelled() }}
         run: printf '## govulncheck -scan module\n\n```text\n%s\n```\n' "$(cat "$RUNNER_TEMP/vulncheck-module.txt")" >> "$GITHUB_STEP_SUMMARY"
