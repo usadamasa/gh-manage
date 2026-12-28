@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.9](https://github.com/usadamasa/gh-manage/compare/v2026.1228.8...v2026.1228.9) - 2026-12-28
+
+### Dependencies
+- chore(deps): go-github を v93 から v94 へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/230
+
 ## [v2026.1228.8](https://github.com/usadamasa/gh-manage/compare/v2026.1228.7...v2026.1228.8) - 2026-12-28
 
 ### Features
