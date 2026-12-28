@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1228.2](https://github.com/usadamasa/gh-manage/compare/v2026.1228.1...v2026.1228.2) - 2026-12-28
+
+- feat: claude-review が 110,000 bytes までの差分を Claude に読ませる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/217
+
 ## [v2026.1228.1](https://github.com/usadamasa/gh-manage/compare/v2026.1228.0...v2026.1228.1) - 2026-12-28
 
 - build(deps): Bump nixpkgs from `f13cc22` to `23bf328` by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/190
