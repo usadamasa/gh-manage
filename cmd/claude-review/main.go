@@ -18,21 +18,39 @@
 //	                REVIEWS_FILE (GraphQL で読んだレビューの全ページ。空なら読めなかったものとして round を null にする),
 //	                MAX_ROUNDS (既定 3), MAX_BODY_CHARS (既定 65536)
 //	    終了コード: 0 は成功、1 はファイルを読み書きできないかレビューの形が合わない、2 は入力の誤り。
+//
+//	claude-review rounds
+//	    Claude を呼ぶ前に、レビューの回数が上限に達していないかを見て、proceed・limit-reason・skip-reason を GITHUB_OUTPUT へ足す。
+//	    入力 (env): MAX_ROUNDS, RUN_ATTEMPT, GITHUB_OUTPUT (ここまで必須),
+//	                REVIEWS_FILE (reviews API の全ページ。空なら読めなかったものとして止める)
+//	    終了コード: 0 は成功 (止めるときも 0)、1 はファイルを読み書きできない、2 は入力の誤り。
+//
+//	claude-review prepare
+//	    差分のファイル一覧と本文から、Claude を呼ぶかと、呼ぶときの prompt を決め、call-claude・skip-reason・forced-paths・
+//	    high-risk-paths・prompt・schema を GITHUB_OUTPUT へ足す。
+//	    入力 (env): HAS_CLAUDE_TOKEN (true / false), ACTION_DIR (high-risk-paths.txt・self-paths.txt・prompt.md・schema.json のある場所),
+//	                GITHUB_OUTPUT (ここまで必須), COMPARE_FILE (compare API の応答。空なら取れなかった),
+//	                DIFF_FILE (差分の本文。空なら取れなかった), MAX_FILES (既定 300), MAX_DIFF_BYTES (既定 110000),
+//	                EXTRA_HIGH_RISK_PATHS, REVIEW_INSTRUCTIONS
+//	    終了コード: 0 は成功 (Claude を呼ばないときも 0)、1 はファイルを読み書きできないか、パターンや応答の形が合わない、2 は入力の誤り。
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/usadamasa/gh-manage/internal/claudereview"
 )
 
-const usage = "usage: claude-review match-paths <patterns-file>\n       claude-review verdict\n       claude-review comment\n"
+const usage = "usage: claude-review match-paths <patterns-file>\n       claude-review verdict\n       claude-review comment\n       claude-review rounds\n       claude-review prepare\n"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr))
@@ -46,6 +64,10 @@ func run(args []string, getenv func(string) string, stdin io.Reader, stdout, std
 		return verdict(getenv, stdout, stderr)
 	case len(args) == 1 && args[0] == "comment":
 		return comment(getenv, stdout, stderr)
+	case len(args) == 1 && args[0] == "rounds":
+		return rounds(getenv, stderr)
+	case len(args) == 1 && args[0] == "prepare":
+		return prepare(getenv, stderr)
 	}
 	_, _ = fmt.Fprint(stderr, usage)
 	return 2
@@ -188,4 +210,149 @@ func positiveInt(getenv func(string) string, name string, fallback int) (int, er
 		return 0, fmt.Errorf("%s must be a positive integer: %s", name, text)
 	}
 	return value, nil
+}
+
+func rounds(getenv func(string) string, stderr io.Writer) int {
+	in := claudereview.RoundsInput{}
+	var err error
+	if in.MaxRounds, err = requiredPositiveInt(getenv, "MAX_ROUNDS"); err == nil {
+		in.RunAttempt, err = requiredPositiveInt(getenv, "RUN_ATTEMPT")
+	}
+	if err == nil && getenv("GITHUB_OUTPUT") == "" {
+		err = errors.New("GITHUB_OUTPUT is required")
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "rounds: %v\n", err)
+		return 2
+	}
+	if in.Reviews, in.ReviewsRead, err = readOptional(getenv("REVIEWS_FILE")); err != nil {
+		_, _ = fmt.Fprintf(stderr, "rounds: %v\n", err)
+		return 1
+	}
+	if err := appendOutput(getenv("GITHUB_OUTPUT"), claudereview.CheckRounds(in).Outputs()); err != nil {
+		_, _ = fmt.Fprintf(stderr, "rounds: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func prepare(getenv func(string) string, stderr io.Writer) int {
+	in, err := prepareInput(getenv)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "prepare: %v\n", err)
+		return 2
+	}
+	fail := func(err error) int {
+		_, _ = fmt.Fprintf(stderr, "prepare: %v\n", err)
+		return 1
+	}
+	if in.Compare, in.CompareRead, err = readOptional(getenv("COMPARE_FILE")); err != nil {
+		return fail(err)
+	}
+	if in.Diff, in.DiffRead, err = readOptional(getenv("DIFF_FILE")); err != nil {
+		return fail(err)
+	}
+	dir := getenv("ACTION_DIR")
+	texts := map[string]*string{
+		"high-risk-paths.txt": &in.HighRiskPatterns, "self-paths.txt": &in.SelfPatterns, "prompt.md": &in.PromptTemplate,
+	}
+	for name, to := range texts {
+		data, err := os.ReadFile(filepath.Join(dir, name)) // #nosec G304 G703 -- action のディレクトリのファイル
+		if err != nil {
+			return fail(err)
+		}
+		*to = string(data)
+	}
+	if in.Schema, err = os.ReadFile(filepath.Join(dir, "schema.json")); err != nil { // #nosec G304 G703 -- action のディレクトリのファイル
+		return fail(err)
+	}
+	if in.Nonce, err = randomHex(); err != nil {
+		return fail(err)
+	}
+	prepared, err := claudereview.Prepare(in)
+	if err != nil {
+		return fail(err)
+	}
+	var out strings.Builder
+	var randErr error
+	delimiter := func() string {
+		text, err := randomHex()
+		if err != nil {
+			randErr = err
+		}
+		return "CLAUDE_REVIEW_EOF_" + text
+	}
+	if err := prepared.WriteOutputs(&out, delimiter); err != nil {
+		return fail(err)
+	}
+	if randErr != nil {
+		return fail(randErr)
+	}
+	if err := appendOutput(getenv("GITHUB_OUTPUT"), out.String()); err != nil {
+		return fail(err)
+	}
+	return 0
+}
+
+// prepareInput は、環境変数から prepare の入力を作る。ファイルの中身と乱数は入れない。
+func prepareInput(getenv func(string) string) (claudereview.PrepareInput, error) {
+	for _, name := range []string{"HAS_CLAUDE_TOKEN", "ACTION_DIR", "GITHUB_OUTPUT"} {
+		if getenv(name) == "" {
+			return claudereview.PrepareInput{}, fmt.Errorf("%s is required", name)
+		}
+	}
+	in := claudereview.PrepareInput{
+		HasClaudeToken:     getenv("HAS_CLAUDE_TOKEN") == "true",
+		ExtraHighRiskPaths: getenv("EXTRA_HIGH_RISK_PATHS"),
+		ReviewInstructions: getenv("REVIEW_INSTRUCTIONS"),
+	}
+	var err error
+	if in.MaxFiles, err = positiveInt(getenv, "MAX_FILES", 300); err != nil {
+		return claudereview.PrepareInput{}, err
+	}
+	if in.MaxDiffBytes, err = positiveInt(getenv, "MAX_DIFF_BYTES", 110000); err != nil {
+		return claudereview.PrepareInput{}, err
+	}
+	return in, nil
+}
+
+func requiredPositiveInt(getenv func(string) string, name string) (int, error) {
+	if getenv(name) == "" {
+		return 0, fmt.Errorf("%s is required", name)
+	}
+	return positiveInt(getenv, name, 0)
+}
+
+// readOptional は、path のファイルを読む。path が空なら、読めなかったものとして false を返す。
+func readOptional(path string) ([]byte, bool, error) {
+	if path == "" {
+		return nil, false, nil
+	}
+	data, err := os.ReadFile(path) // #nosec G304 G703 -- action が渡すファイル
+	if err != nil {
+		return nil, false, err
+	}
+	return data, true, nil
+}
+
+// appendOutput は、GITHUB_OUTPUT のファイルの末尾に text を足す。
+func appendOutput(path, text string) error {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 G703 -- runner が渡すファイル
+	if err != nil {
+		return err
+	}
+	if _, err := file.WriteString(text); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
+
+// randomHex は、128 bit の乱数を 16 進の 32 文字で返す。
+func randomHex() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
 }
