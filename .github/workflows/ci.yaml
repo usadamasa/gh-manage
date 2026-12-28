@@ -96,6 +96,21 @@ jobs:
       - name: Build release assets
         run: scripts/build-claude-review.sh "$RUNNER_TEMP/dist"
 
+      # 共有の action release-go-binaries の配線を、Release に触れずに動かす。
+      # 同じ commit から同じ物ができるので、gh-manage 自身の release の script が作った checksum と一致する
+      - id: release-go-binaries
+        uses: $/actions/release-go-binaries
+        with:
+          upload: false
+          platforms: linux-amd64 linux-arm64
+          packages: |
+            claude-review=./cmd/claude-review
+
+      - name: Compare the shared action with the release script
+        env:
+          DIR: ${{ steps.release-go-binaries.outputs.dir }}
+        run: diff "$RUNNER_TEMP/dist/claude-review-checksums.txt" "$DIR/checksums.txt"
+
       - name: Upload coverage
         uses: actions/upload-artifact@v7.0.2
         with:
