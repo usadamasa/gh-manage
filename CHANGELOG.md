@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.22](https://github.com/usadamasa/gh-manage/compare/v2026.1228.21...v2026.1228.22) - 2026-12-28
+
+### Refactoring
+- feat: claude-review の prepare と rounds のコマンドを足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/260
+
 ## [v2026.1228.21](https://github.com/usadamasa/gh-manage/compare/v2026.1228.20...v2026.1228.21) - 2026-12-28
 
 ### Refactoring
