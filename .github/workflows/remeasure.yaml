@@ -11,6 +11,8 @@ permissions: {}
 
 jobs:
   existing:
+    # 1 回目の run で済んだので止める
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -247,8 +249,12 @@ jobs:
           HEAD: ${{ matrix.target.head }}
         run: |
           mkdir -p "$RUNNER_TEMP/case"
-          workflow=$(ls .github/workflows/claude-review.yaml .github/workflows/claude-review.yml 2>/dev/null | head -n 1)
-          inputs=$(yq -o=json '[.jobs[].steps[] | select(.with."review-instructions" != null or .with."high-risk-paths" != null) | .with] | .[0] // {}' "$workflow")
+          inputs='{}'
+          for workflow in .github/workflows/claude-review.yaml .github/workflows/claude-review.yml; do
+            if [[ -f "$workflow" ]]; then
+              inputs=$(yq -o=json '[.jobs[].steps[] | select(.with."review-instructions" != null or .with."high-risk-paths" != null) | .with] | .[0] // {}' "$workflow")
+            fi
+          done
           jq -n --arg repo "$REPO" --arg base "$BASE" --arg head "$HEAD" --argjson inputs "$inputs" \
             '{repo: $repo, base_sha: $base, head_sha: $head, high_risk_paths: ($inputs["high-risk-paths"] // ""), review_instructions: ($inputs["review-instructions"] // "")}' \
             > "$RUNNER_TEMP/case/case.json"
