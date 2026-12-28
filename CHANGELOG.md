@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.5](https://github.com/usadamasa/gh-manage/compare/v2026.1228.4...v2026.1228.5) - 2026-12-28
+
+### Dependencies
+- build(deps): Bump golang.org/x/crypto from 0.61.0 to 0.62.0 by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/186
+
 ## [v2026.1228.4](https://github.com/usadamasa/gh-manage/compare/v2026.1228.3...v2026.1228.4) - 2026-12-28
 
 ### Features
