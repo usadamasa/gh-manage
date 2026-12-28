@@ -102,12 +102,25 @@ func TestSchema_AgreesWithGo(t *testing.T) {
 		{name: "空の document", base: ""},
 		{name: "空の map", base: "{}\n"},
 		{name: "未知のキー", base: "foo: 1\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "repository の未知のキー", base: "repository:\n  name: x\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "visibility の enum", base: "repository:\n  visibility: internal\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "bool に文字列", base: "repository:\n  has_issues: maybe\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "repository の未知のキー", base: `repository:
+  name: x
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "visibility の enum", base: `repository:
+  visibility: internal
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "bool に文字列", base: `repository:
+  has_issues: maybe
+`, wantSchemaErr: true, wantGoErr: true},
 		// yaml.v3 は bool の field に限って YAML 1.1 の yes / on を受ける。schema は true / false だけを勧める
-		{name: "bool に yes", base: "repository:\n  has_issues: \"yes\"\n", wantSchemaErr: true},
-		{name: "overlay の null で削除", base: "repository:\n  description: null\nrulesets: null\nsecrets:\n  X: null\n"},
+		{name: "bool に yes", base: `repository:
+  has_issues: "yes"
+`, wantSchemaErr: true},
+		{name: "overlay の null で削除", base: `repository:
+  description: null
+rulesets: null
+secrets:
+  X: null
+`},
 		{name: "managed_topic", base: "managed_topic: gh-managed\n"},
 		{name: "managed_topic の空文字", base: "managed_topic: \"\"\n"},
 		{name: "managed_topic の pattern", base: "managed_topic: Gh_Managed\n", wantSchemaErr: true, wantGoErr: true},
@@ -119,49 +132,208 @@ func TestSchema_AgreesWithGo(t *testing.T) {
 		{name: "topics の - 始まり", base: "topics: [-go]\n", wantSchemaErr: true, wantGoErr: true},
 		{name: "topics の 51 文字", base: "topics: [" + strings.Repeat("a", 51) + "]\n", wantSchemaErr: true, wantGoErr: true},
 		{name: "topics の空文字", base: "topics: [\"\"]\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "ruleset の target の enum", base: "rulesets:\n  r:\n    target: foo\n    enforcement: active\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "ruleset の enforcement の enum", base: "rulesets:\n  r:\n    target: branch\n    enforcement: on\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "ruleset の target 無しは merge 後に決まる", base: "rulesets:\n  r:\n    enforcement: active\n", wantGoErr: true},
-		{name: "rule の type 無し", base: "rulesets:\n  r:\n    target: branch\n    enforcement: active\n    rules:\n      - parameters: {}\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "rule の parameters は自由", base: "rulesets:\n  r:\n    target: branch\n    enforcement: active\n    rules:\n      - type: x\n        parameters:\n          a: [1, null]\n"},
-		{name: "actor_id に文字列", base: "rulesets:\n  r:\n    target: branch\n    enforcement: active\n    bypass_actors:\n      - actor_id: abc\n        actor_type: Team\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "variable の平文と from_env", base: "variables:\n  A: x\n  B: 1\n  C:\n    from_env: C_ENV\n"},
-		{name: "variable の GITHUB_ 接頭辞", base: "variables:\n  github_token: x\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "variable の名前が数字で始まる", base: "variables:\n  1A: x\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "variable の未知のフィールド", base: "variables:\n  A:\n    value: x\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "variable の from_env が空", base: "variables:\n  A:\n    from_env: \"\"\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "variable の値が list", base: "variables:\n  A: [x]\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "secret の平文", base: "secrets:\n  A: x\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "secret の from_env 無し", base: "secrets:\n  A: {}\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "secret の from_env の pattern", base: "dependabot_secrets:\n  A:\n    from_env: 1BAD\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "secret の GITHUB_ 接頭辞", base: "secrets:\n  GITHUB_X:\n    from_env: X\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "labels", base: "prune:\n  labels: false\nlabels:\n  bug:\n    color: d73a4a\n    description: x\n  \"priority: high\":\n    color: \"B60205\"\n  wontfix: null\n"},
-		{name: "label の color の # 付き", base: "labels:\n  bug:\n    color: \"#d73a4a\"\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "label の color の桁数", base: "labels:\n  bug:\n    color: fff\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "ruleset の target の enum", base: `rulesets:
+  r:
+    target: foo
+    enforcement: active
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "ruleset の enforcement の enum", base: `rulesets:
+  r:
+    target: branch
+    enforcement: on
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "ruleset の target 無しは merge 後に決まる", base: `rulesets:
+  r:
+    enforcement: active
+`, wantGoErr: true},
+		{name: "rule の type 無し", base: `rulesets:
+  r:
+    target: branch
+    enforcement: active
+    rules:
+      - parameters: {}
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "rule の parameters は自由", base: `rulesets:
+  r:
+    target: branch
+    enforcement: active
+    rules:
+      - type: x
+        parameters:
+          a: [1, null]
+`},
+		{name: "actor_id に文字列", base: `rulesets:
+  r:
+    target: branch
+    enforcement: active
+    bypass_actors:
+      - actor_id: abc
+        actor_type: Team
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "variable の平文と from_env", base: `variables:
+  A: x
+  B: 1
+  C:
+    from_env: C_ENV
+`},
+		{name: "variable の GITHUB_ 接頭辞", base: `variables:
+  github_token: x
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "variable の名前が数字で始まる", base: `variables:
+  1A: x
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "variable の未知のフィールド", base: `variables:
+  A:
+    value: x
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "variable の from_env が空", base: `variables:
+  A:
+    from_env: ""
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "variable の値が list", base: `variables:
+  A: [x]
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "secret の平文", base: `secrets:
+  A: x
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "secret の from_env 無し", base: `secrets:
+  A: {}
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "secret の from_env の pattern", base: `dependabot_secrets:
+  A:
+    from_env: 1BAD
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "secret の GITHUB_ 接頭辞", base: `secrets:
+  GITHUB_X:
+    from_env: X
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "labels", base: `prune:
+  labels: false
+labels:
+  bug:
+    color: d73a4a
+    description: x
+  "priority: high":
+    color: "B60205"
+  wontfix: null
+`},
+		{name: "label の color の # 付き", base: `labels:
+  bug:
+    color: "#d73a4a"
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "label の color の桁数", base: `labels:
+  bug:
+    color: fff
+`, wantSchemaErr: true, wantGoErr: true},
 		// yaml.v3 は string の field へ文字列のまま入れるが、schema 側では整数に読まれる。引用符を付けるよう促す
-		{name: "label の color が引用符なしの数字", base: "labels:\n  bug:\n    color: 000000\n", wantSchemaErr: true},
-		{name: "label の color 無しは merge 後に決まる", base: "labels:\n  bug:\n    description: x\n", wantGoErr: true},
-		{name: "label の未知のフィールド", base: "labels:\n  bug:\n    color: d73a4a\n    default: true\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "label の名前が空", base: "labels:\n  \"\":\n    color: d73a4a\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data", base: "data:\n  rulesets: [legacy main]\n  variables: [V]\n  secrets: [S]\n  dependabot_secrets: [D]\n  labels: [\"priority: high\"]\n"},
-		{name: "data と labels の両方に同じ名前", base: "labels:\n  bug:\n    color: d73a4a\ndata:\n  labels: [bug]\n", wantGoErr: true},
-		{name: "data の null で削除", base: "data:\n  secrets: null\n"},
-		{name: "data の未知のキー", base: "data:\n  topics: [x]\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data の値が map", base: "data:\n  secrets:\n    S: {}\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data の secret の GITHUB_ 接頭辞", base: "data:\n  secrets: [GITHUB_X]\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data の variable の名前が数字で始まる", base: "data:\n  variables: [1A]\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data の重複", base: "data:\n  secrets: [S, S]\n", wantSchemaErr: true, wantGoErr: true},
+		{name: "label の color が引用符なしの数字", base: `labels:
+  bug:
+    color: 000000
+`, wantSchemaErr: true},
+		{name: "label の color 無しは merge 後に決まる", base: `labels:
+  bug:
+    description: x
+`, wantGoErr: true},
+		{name: "label の未知のフィールド", base: `labels:
+  bug:
+    color: d73a4a
+    default: true
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "label の名前が空", base: `labels:
+  "":
+    color: d73a4a
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data", base: `data:
+  rulesets: [legacy main]
+  variables: [V]
+  secrets: [S]
+  dependabot_secrets: [D]
+  labels: ["priority: high"]
+`},
+		{name: "data と labels の両方に同じ名前", base: `labels:
+  bug:
+    color: d73a4a
+data:
+  labels: [bug]
+`, wantGoErr: true},
+		{name: "data の null で削除", base: `data:
+  secrets: null
+`},
+		{name: "data の未知のキー", base: `data:
+  topics: [x]
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data の値が map", base: `data:
+  secrets:
+    S: {}
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data の secret の GITHUB_ 接頭辞", base: `data:
+  secrets: [GITHUB_X]
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data の variable の名前が数字で始まる", base: `data:
+  variables: [1A]
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data の重複", base: `data:
+  secrets: [S, S]
+`, wantSchemaErr: true, wantGoErr: true},
 		// 別のセクションとの衝突は merge 後にしか決まらない
-		{name: "data と secrets の両方に同じ名前", base: "secrets:\n  S:\n    from_env: S\ndata:\n  secrets: [S]\n", wantGoErr: true},
-		{name: "data と rulesets の両方に同じ名前", base: "rulesets:\n  r:\n    target: branch\n    enforcement: active\ndata:\n  rulesets: [r]\n", wantGoErr: true},
-		{name: "actions_policies", base: "prune:\n  actions_policies: false\nactions_policies:\n  p:\n    enforcement: active\n    conditions:\n      workflow_path:\n        include: [.github/workflows/a.yml]\n        exclude: []\n    rules:\n      - type: restrict_action_events\n        parameters:\n          allowed_events: [pull_request_target]\n"},
-		{name: "actions_policy の conditions は省ける", base: "actions_policies:\n  p:\n    enforcement: disabled\n"},
-		{name: "actions_policy の enforcement の enum", base: "actions_policies:\n  p:\n    enforcement: on\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "actions_policy の enforcement 無しは merge 後に決まる", base: "actions_policies:\n  p:\n    rules: []\n", wantGoErr: true},
-		{name: "actions_policy の conditions の未知のキー", base: "actions_policies:\n  p:\n    enforcement: active\n    conditions:\n      ref_name: {}\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "actions_policy の rule の type 無し", base: "actions_policies:\n  p:\n    enforcement: active\n    rules:\n      - parameters: {}\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "actions_policy の名前が空", base: "actions_policies:\n  \"\":\n    enforcement: active\n", wantSchemaErr: true, wantGoErr: true},
-		{name: "data の actions_policies", base: "data:\n  actions_policies: [legacy]\n"},
+		{name: "data と secrets の両方に同じ名前", base: `secrets:
+  S:
+    from_env: S
+data:
+  secrets: [S]
+`, wantGoErr: true},
+		{name: "data と rulesets の両方に同じ名前", base: `rulesets:
+  r:
+    target: branch
+    enforcement: active
+data:
+  rulesets: [r]
+`, wantGoErr: true},
+		{name: "actions_policies", base: `prune:
+  actions_policies: false
+actions_policies:
+  p:
+    enforcement: active
+    conditions:
+      workflow_path:
+        include: [.github/workflows/a.yml]
+        exclude: []
+    rules:
+      - type: restrict_action_events
+        parameters:
+          allowed_events: [pull_request_target]
+`},
+		{name: "actions_policy の conditions は省ける", base: `actions_policies:
+  p:
+    enforcement: disabled
+`},
+		{name: "actions_policy の enforcement の enum", base: `actions_policies:
+  p:
+    enforcement: on
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の enforcement 無しは merge 後に決まる", base: `actions_policies:
+  p:
+    rules: []
+`, wantGoErr: true},
+		{name: "actions_policy の conditions の未知のキー", base: `actions_policies:
+  p:
+    enforcement: active
+    conditions:
+      ref_name: {}
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の rule の type 無し", base: `actions_policies:
+  p:
+    enforcement: active
+    rules:
+      - parameters: {}
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "actions_policy の名前が空", base: `actions_policies:
+  "":
+    enforcement: active
+`, wantSchemaErr: true, wantGoErr: true},
+		{name: "data の actions_policies", base: `data:
+  actions_policies: [legacy]
+`},
 		{name: "security", base: `security:
   secret_scanning: true
   secret_scanning_push_protection: true
@@ -183,7 +355,12 @@ func TestSchema_AgreesWithGo(t *testing.T) {
 security:
   secret_scanning: true
 `, wantGoErr: true},
-		{name: "data と actions_policies の両方に同じ名前", base: "actions_policies:\n  p:\n    enforcement: active\ndata:\n  actions_policies: [p]\n", wantGoErr: true},
+		{name: "data と actions_policies の両方に同じ名前", base: `actions_policies:
+  p:
+    enforcement: active
+data:
+  actions_policies: [p]
+`, wantGoErr: true},
 	}
 	sch := compileSchema(t)
 	for _, tt := range tests {

@@ -68,12 +68,19 @@ func TestMinimize(t *testing.T) {
 				s.Repository.Visibility = new("private")
 				s.Repository.Description = new("")
 			},
-			want: "repository:\n  description: \"\"\n  visibility: private\n",
+			want: `repository:
+  description: ""
+  visibility: private
+`,
 		},
 		{
 			name: "live に無い secret は null で消す",
 			live: func(s *Settings) { s.Secrets = Secrets{"X": {FromEnv: "X"}} },
-			want: "secrets:\n  X:\n    from_env: X\n  TAGPR_PRIVATE_KEY: null\n",
+			want: `secrets:
+  X:
+    from_env: X
+  TAGPR_PRIVATE_KEY: null
+`,
 		},
 		{
 			name: "live に ruleset が無ければセクションごと null",
@@ -87,7 +94,11 @@ func TestMinimize(t *testing.T) {
 				rs.Rules = []Rule{{Type: "deletion"}}
 				s.Rulesets["main"] = rs
 			},
-			want: "rulesets:\n  main:\n    rules:\n      - type: deletion\n",
+			want: `rulesets:
+  main:
+    rules:
+      - type: deletion
+`,
 		},
 		{
 			name: "rule の parameters の null は値として残す",
@@ -96,11 +107,19 @@ func TestMinimize(t *testing.T) {
 				rs.Rules = []Rule{{Type: "code_coverage", Parameters: map[string]any{"minimum_coverage": nil}}}
 				s.Rulesets["main"] = rs
 			},
-			want: "rulesets:\n  main:\n    rules:\n      - type: code_coverage\n        parameters:\n          minimum_coverage: null\n",
+			want: `rulesets:
+  main:
+    rules:
+      - type: code_coverage
+        parameters:
+          minimum_coverage: null
+`,
 		},
 		{
 			name: "scalar は書き方でなく値で比べる",
-			base: testBase + "variables:\n  GO_VERSION: 1.10\n",
+			base: testBase + `variables:
+  GO_VERSION: 1.10
+`,
 			live: func(s *Settings) { s.Variables = Variables{"GO_VERSION": {Value: "1.10"}} },
 			want: "{}\n",
 		},
@@ -108,11 +127,15 @@ func TestMinimize(t *testing.T) {
 			name: "managed_topic は overlay に null で書かず、live の topics からも除く",
 			base: testBase + "managed_topic: gh-managed\n",
 			live: func(s *Settings) { s.Topics = []string{"gh-managed", "go"} },
-			want: "topics:\n  - go\n",
+			want: `topics:
+  - go
+`,
 		},
 		{
 			name: "data は live に無い宣言なので overlay に null で書かない",
-			base: testBase + "data:\n  secrets: [OUTSIDE]\n",
+			base: testBase + `data:
+  secrets: [OUTSIDE]
+`,
 			live: func(*Settings) {},
 			want: "{}\n",
 		},
@@ -134,12 +157,21 @@ func TestMinimize(t *testing.T) {
 			live: func(s *Settings) {
 				setBypassActors(s, []BypassActor{{ActorID: new(int64(5)), ActorType: "RepositoryRole", BypassMode: "always"}})
 			},
-			want: "rulesets:\n  main:\n    bypass_actors:\n      - actor_id: 5\n        actor_type: RepositoryRole\n        bypass_mode: always\n",
+			want: `rulesets:
+  main:
+    bypass_actors:
+      - actor_id: 5
+        actor_type: RepositoryRole
+        bypass_mode: always
+`,
 		},
 		{
 			name: "base に無い bypass_actors は live が空でも書く",
 			live: func(s *Settings) { setBypassActors(s, []BypassActor{}) },
-			want: "rulesets:\n  main:\n    bypass_actors: []\n",
+			want: `rulesets:
+  main:
+    bypass_actors: []
+`,
 		},
 	}
 	for _, tt := range tests {

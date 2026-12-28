@@ -12,8 +12,12 @@ func writeRenderSettings(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"base.yaml":       "repository:\n  has_wiki: false\n",
-		"repos/foo.yaml":  "repository:\n  visibility: private\n",
+		"base.yaml": `repository:
+  has_wiki: false
+`,
+		"repos/foo.yaml": `repository:
+  visibility: private
+`,
 		"repos/bar.yaml":  "{}\n",
 		"repos/notes.txt": "ignored\n",
 	}
@@ -48,13 +52,21 @@ func TestRenderCmd(t *testing.T) {
 		{
 			name: "名前を指定すると 1 リポジトリ分を出す",
 			args: []string{"foo"},
-			want: prunedDefaults + "repository:\n  visibility: private\n  has_wiki: false\n",
+			want: prunedDefaults + `repository:
+  visibility: private
+  has_wiki: false
+`,
 		},
 		{
 			name: "名前を省くと全リポジトリを名前の順に出す",
 			args: nil,
-			want: "bar:\n" + indent(prunedDefaults+"repository:\n  has_wiki: false\n") +
-				"foo:\n" + indent(prunedDefaults+"repository:\n  visibility: private\n  has_wiki: false\n"),
+			want: "bar:\n" + indent(prunedDefaults+`repository:
+  has_wiki: false
+`) +
+				"foo:\n" + indent(prunedDefaults+`repository:
+  visibility: private
+  has_wiki: false
+`),
 		},
 		{
 			name:    "管理していない名前はエラー",

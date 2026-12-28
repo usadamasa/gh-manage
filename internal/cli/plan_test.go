@@ -49,7 +49,12 @@ func TestPlanCmd(t *testing.T) {
 		{
 			name: "差分なしは exit 0",
 			files: map[string]string{
-				"base.yaml":    "repository:\n  has_wiki: false\nsecrets:\n  TOKEN:\n    from_env: TOKEN\n",
+				"base.yaml": `repository:
+  has_wiki: false
+secrets:
+  TOKEN:
+    from_env: TOKEN
+`,
 				"repos/a.yaml": "{}\n",
 			},
 			want:     "a: = no change\n",
@@ -58,8 +63,13 @@ func TestPlanCmd(t *testing.T) {
 		{
 			name: "差分ありは exit 2、archived は skip、無いリポジトリは create",
 			files: map[string]string{
-				"base.yaml":      "secrets:\n  TOKEN:\n    from_env: TOKEN\n",
-				"repos/a.yaml":   "repository:\n  visibility: private\n",
+				"base.yaml": `secrets:
+  TOKEN:
+    from_env: TOKEN
+`,
+				"repos/a.yaml": `repository:
+  visibility: private
+`,
 				"repos/old.yaml": "{}\n",
 				"repos/new.yaml": "{}\n",
 			},
@@ -89,8 +99,14 @@ func TestPlanCmd_MissingEnv(t *testing.T) {
 	t.Setenv("GO_VERSION", "")
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"base.yaml":    "secrets:\n  TOKEN:\n    from_env: TOKEN\n",
-		"repos/a.yaml": "variables:\n  GO:\n    from_env: GO_VERSION\n",
+		"base.yaml": `secrets:
+  TOKEN:
+    from_env: TOKEN
+`,
+		"repos/a.yaml": `variables:
+  GO:
+    from_env: GO_VERSION
+`,
 	})
 	out, err := execPlan(t, dir)
 	if got := ExitCode(err); got != 2 {
@@ -105,8 +121,10 @@ func TestPlanCmd_MissingEnv(t *testing.T) {
 func TestPlanCmd_MissingData(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"base.yaml":    "{}\n",
-		"repos/a.yaml": "data:\n  secrets: [TOKEN, GONE]\n",
+		"base.yaml": "{}\n",
+		"repos/a.yaml": `data:
+  secrets: [TOKEN, GONE]
+`,
 	})
 	out, err := execPlan(t, dir)
 	if got := ExitCode(err); got != 1 {
@@ -122,7 +140,9 @@ func TestPlanCmd_MissingData(t *testing.T) {
 
 func TestPlanCmd_JSON(t *testing.T) {
 	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"base.yaml": "{}\n", "repos/a.yaml": "repository:\n  has_wiki: true\n"})
+	writeFiles(t, dir, map[string]string{"base.yaml": "{}\n", "repos/a.yaml": `repository:
+  has_wiki: true
+`})
 	out, err := execPlan(t, dir, "--format", "json")
 	if ExitCode(err) != 2 {
 		t.Fatalf("err = %v, want drift", err)
