@@ -31,7 +31,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func matchPaths(patternsFile string, stdin io.Reader, stdout, stderr io.Writer) int {
-	text, err := os.ReadFile(patternsFile) // #nosec G304 -- action が渡すパターンファイル
+	text, err := os.ReadFile(patternsFile) // #nosec G304 G703 -- action が渡すパターンファイル
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "match-paths: %v\n", err)
 		return 1
