@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.6](https://github.com/usadamasa/gh-manage/compare/v2026.1228.5...v2026.1228.6) - 2026-12-28
+
+### Dependencies
+- build(deps): Bump peter-evans/create-pull-request from 8.1.3 to 8.1.4 in /actions/update-flake-lock by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/189
+
 ## [v2026.1228.5](https://github.com/usadamasa/gh-manage/compare/v2026.1228.4...v2026.1228.5) - 2026-12-28
 
 ### Dependencies
