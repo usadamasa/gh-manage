@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.13](https://github.com/usadamasa/gh-manage/compare/v2026.1228.12...v2026.1228.13) - 2026-12-28
+
+### Refactoring
+- test: 複数行の YAML を raw string で書く by @usadamasa in https://github.com/usadamasa/gh-manage/pull/239
+
 ## [v2026.1228.12](https://github.com/usadamasa/gh-manage/compare/v2026.1228.11...v2026.1228.12) - 2026-12-28
 
 ### Features
