@@ -238,6 +238,11 @@ task ci       # format + lint + test + build
 main へ push すると [tagpr](https://github.com/Songmu/tagpr) がリリース PR を作る (`.github/workflows/tagpr.yaml`)。
 リリース PR は `ci-status-check` が通ると自動でマージされ、タグと GitHub Release が付く。人の操作は要らない。
 
+Release には、共有の action claude-review が使うバイナリ (`claude-review-linux-amd64`、`claude-review-linux-arm64`) と
+`claude-review-checksums.txt` (sha256) を載せる。公開した Release は書き換えられない設定なので、tagpr は Release を draft で作り、
+同じ workflow の `release-assets` job が `scripts/build-claude-review.sh` で作った物を載せてから公開する。
+この job が落ちると Release は draft のまま残る (タグは付いている)。job をやり直せば、同じタグの draft に載せ直して公開する。
+
 タグは calver の `vYYYY.MMDD.N`。月日は 4 桁にゼロ埋めし (1 月 5 日は `v2027.0105.0`)、`N` は同じ日の何本目かを 0 から数える。
 日付はリリース PR がマージされた時点の UTC になる。
 
