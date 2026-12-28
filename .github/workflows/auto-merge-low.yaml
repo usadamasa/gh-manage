@@ -42,11 +42,11 @@ jobs:
       pull-requests: write
       statuses: read
     steps:
-      # ref を指定しない checkout は既定ブランチを取る。./ の action を読むため
+      # ref を指定しない checkout は既定ブランチを取る。$/ の action を読むため
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: ./actions/auto-merge-low
+      - uses: $/actions/auto-merge-low
         with:
           mode: ${{ vars.AUTO_MERGE_LOW }}
           client-id: ${{ vars.TAGPR_CLIENT_ID }}
