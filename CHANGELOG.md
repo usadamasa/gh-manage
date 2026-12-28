@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2026.1228.17](https://github.com/usadamasa/gh-manage/compare/v2026.1228.16...v2026.1228.17) - 2026-12-28
+
+### Refactoring
+- feat: claude-review の高リスクパスの照合を、Release のバイナリに切り替える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/248
+- feat: claude-review の判定の組み立てを Go で足す (action はまだ使わない) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/249
+
 ## [v2026.1228.16](https://github.com/usadamasa/gh-manage/compare/v2026.1228.15...v2026.1228.16) - 2026-12-28
 
 ### Features
