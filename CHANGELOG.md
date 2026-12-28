@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.4](https://github.com/usadamasa/gh-manage/compare/v2026.1228.3...v2026.1228.4) - 2026-12-28
+
+### Features
+- low と判定した PR を自動でマージする共有 action を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/221
+
 ## [v2026.1228.3](https://github.com/usadamasa/gh-manage/compare/v2026.1228.2...v2026.1228.3) - 2026-12-28
 
 ### Features
