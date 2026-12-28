@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.20](https://github.com/usadamasa/gh-manage/compare/v2026.1228.19...v2026.1228.20) - 2026-12-28
+
+### Refactoring
+- feat: claude-review のコメントの本文を作る comment コマンドを足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/256
+
 ## [v2026.1228.19](https://github.com/usadamasa/gh-manage/compare/v2026.1228.18...v2026.1228.19) - 2026-12-28
 
 ### Features
