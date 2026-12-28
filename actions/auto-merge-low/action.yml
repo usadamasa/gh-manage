@@ -1,0 +1,65 @@
+name: 'Auto merge low'
+description: 'Merge at most one open pull request whose latest commit was judged low risk by claude-review and passed CI'
+
+# 他のリポジトリからも呼ばれる共有の action。条件、呼び方、止め方は同じディレクトリの README.md。
+# PR の head は checkout も実行もしない
+inputs:
+  mode:
+    description: '"on" merges, "dry-run" only writes the result to the job summary, and any other value does nothing'
+    required: false
+    default: ''
+  client-id:
+    description: 'Client ID of the GitHub App that merges the pull request'
+    required: true
+  private-key:
+    description: 'Private key of the GitHub App that merges the pull request'
+    required: true
+  visual-paths:
+    description: 'Newline-separated regexes (jq test) for paths that change how something looks. A matching pull request waits until the hold label is removed'
+    required: false
+    default: ''
+  github-token:
+    description: 'Token to read pull requests and to add labels (issues: write, pull-requests: write, checks: read, statuses: read, contents: read)'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  merge-number:
+    description: 'Number of the pull request selected for the merge, empty if none'
+    value: ${{ steps.sweep.outputs.merge-number }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: sweep
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MODE: ${{ inputs.mode }}
+        REPO: ${{ github.repository }}
+        AUTHOR: ${{ github.repository_owner }}
+        BASE: ${{ github.event.repository.default_branch }}
+        VISUAL_PATHS: ${{ inputs.visual-paths }}
+        WORK_DIR: ${{ runner.temp }}/auto-merge-low
+      run: '"$GITHUB_ACTION_PATH/sweep.sh"'
+
+    # GITHUB_TOKEN でマージすると、main への push が CI と tagpr を起動しないので、App のトークンでマージする
+    - id: app-token
+      if: steps.sweep.outputs.merge-number != ''
+      uses: actions/create-github-app-token@v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    - if: steps.sweep.outputs.merge-number != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MERGE_TOKEN: ${{ steps.app-token.outputs.token }}
+        REPO: ${{ github.repository }}
+        BASE: ${{ github.event.repository.default_branch }}
+        MERGE_NUMBER: ${{ steps.sweep.outputs.merge-number }}
+        MERGE_SHA: ${{ steps.sweep.outputs.merge-sha }}
+      run: '"$GITHUB_ACTION_PATH/merge.sh"'

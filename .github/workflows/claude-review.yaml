@@ -49,6 +49,7 @@ jobs:
             (live を読んで差分を出し、apply で書き込む stateless な reconciler) と、
             他のリポジトリから呼ばれる共有の composite action (actions/) を持つ。
             GitHub API への書き込み (何を作る・変える・消すか) や plan の差分の判定が変わるなら high にする。
+            人の指示なしに PR をマージする条件と止め方 (actions/auto-merge-low/) が変わるときも high にする。
 
   post:
     needs:
