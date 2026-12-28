@@ -40,6 +40,7 @@ jobs:
 | `pr-title` | `chore(nix): flake.lock を更新する` | PR の題 |
 | `pr-body` | この action へのリンクと commit の本文 | PR の本文 |
 | `pr-assignees` | 空 | PR の assignee (カンマか改行で区切る) |
+| `pr-labels` | 空 | PR に付けるラベル (カンマか改行で区切る)。リリースノートを `dependencies` で分けるリポジトリで渡す |
 | `branch` | `update_flake_lock_action` | PR のブランチ |
 
 `pr-body` の `{{ env.GIT_COMMIT_MESSAGE }}` は commit の本文に置き換わる。置き換えるのはこの綴りだけで、

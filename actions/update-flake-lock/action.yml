@@ -28,6 +28,10 @@ inputs:
     description: 'PR の assignee (カンマか改行で区切る)'
     required: false
     default: ''
+  pr-labels:
+    description: 'PR に付けるラベル (カンマか改行で区切る)'
+    required: false
+    default: ''
   branch:
     description: 'PR のブランチ'
     required: false
@@ -87,3 +91,4 @@ runs:
         title: ${{ inputs.pr-title }}
         body-path: ${{ steps.body.outputs.path }}
         assignees: ${{ inputs.pr-assignees }}
+        labels: ${{ inputs.pr-labels }}
