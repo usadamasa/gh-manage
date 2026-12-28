@@ -1,10 +1,9 @@
 package reconcile
 
 import (
-	"bytes"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // diffContext is the number of unchanged lines kept around each change.
@@ -18,13 +17,12 @@ func yamlLines(v any) []string {
 	if v == nil {
 		return nil
 	}
-	var b bytes.Buffer
-	e := yaml.NewEncoder(&b)
-	e.SetIndent(2)
-	if err := e.Encode(v); err != nil {
+	// 行は折り返さない。yaml v4 の NewEncoder は 80 桁で折り返すので、幅を明示する。
+	out, err := yaml.Dump(v, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
+	if err != nil {
 		return []string{compact(v)}
 	}
-	return strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	return strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
 }
 
 // lineDiff returns the lines of a unified diff from a to b, each prefixed with ' ', '-' or '+'.
