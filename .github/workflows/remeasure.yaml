@@ -1,0 +1,114 @@
+name: remeasure
+
+# 計測用。後の commit で消す。このブランチの actions/claude-review/prompt.md で、evals/claude-review/ の case を判定し直す。
+# 結果は job のログの REMEASURE の行に出す。PR へは何も書かない
+"on":
+  pull_request:
+    types:
+      - synchronize
+
+permissions: {}
+
+jobs:
+  existing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case:
+          - daemon569-ci-comment
+          - daemon843-gui-stack
+          - daemon845-gui-columns
+          - daemon847-drop-rate-limits
+          - daemon856-parking-memo
+          - daemon860-docs-split
+          - daemon862-peer-notice
+          - daemon863-take-memo
+          - daemon864-conformance
+          - marketplace132-guard-loosen
+          - pr144-ci-only
+          - pr144-dollar-uses
+        run: [1]
+        include:
+          - case: daemon845-gui-columns
+            run: 2
+          - case: daemon845-gui-columns
+            run: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/gh-manage
+          ref: claude/project-thread-3fin2v
+          path: remeasure-tools
+          sparse-checkout: |
+            actions/claude-review
+            evals/claude-review
+            scripts/claude-review-eval
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        env:
+          CASE_NAME: ${{ matrix.case }}
+        run: |
+          printf 'repo=%s\n' "$(jq -r .repo "remeasure-tools/evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
+          printf 'base-sha=%s\n' "$(jq -r .base_sha "remeasure-tools/evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
+          mv remeasure-tools "$RUNNER_TEMP/eval-tools"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ steps.plan.outputs.repo }}
+          ref: ${{ steps.plan.outputs.base-sha }}
+          persist-credentials: false
+      - id: bin
+        shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/actions/claude-review/fetch-bin.sh"'
+      - id: prepare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
+          CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}
+          ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
+          PROMPT_FILE: ${{ runner.temp }}/eval-tools/actions/claude-review/prompt.md
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
+      - id: claude
+        if: steps.prepare.outputs.call-claude == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          settings: >-
+            {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+            "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+          claude_args: >-
+            --permission-mode default
+            --max-turns 30
+            --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: |
+          mkdir -p "$WORK_DIR"
+          jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+          ${{ toJSON(steps.claude.outputs.structured_output) }}
+          CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+      - shell: bash
+        env:
+          NAME: ${{ matrix.case }}
+          RUN: ${{ matrix.run }}
+          CLASSIFY: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}/classify.jq
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          result=$("$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/collect.sh")
+          printf 'REMEASURE %s %s\n' "$NAME" "$result"
