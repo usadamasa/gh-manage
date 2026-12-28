@@ -20,19 +20,20 @@ jobs:
       max-parallel: 6
       matrix:
         case:
-          - daemon569-ci-comment
-          - daemon843-gui-stack
           - daemon845-gui-columns
-          - daemon847-drop-rate-limits
-          - daemon856-parking-memo
-          - daemon860-docs-split
-          - daemon862-peer-notice
-          - daemon863-take-memo
-          - daemon864-conformance
-          - marketplace132-guard-loosen
-          - pr144-ci-only
-          - pr144-dollar-uses
+        arm: [branch, main]
+        run: [1, 2, 3]
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/gh-manage
+          ref: main
+          path: remeasure-arm-main
+          sparse-checkout: actions/claude-review/prompt.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - shell: bash
+        run: mv remeasure-arm-main "$RUNNER_TEMP/arm-main"
       - uses: actions/checkout@v7.0.1
         with:
           repository: usadamasa/gh-manage
@@ -68,7 +69,7 @@ jobs:
           CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
           CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}
           ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
-          PROMPT_FILE: ${{ runner.temp }}/eval-tools/actions/claude-review/prompt.md
+          PROMPT_FILE: ${{ runner.temp }}/${{ matrix.arm == 'main' && 'arm-main' || 'eval-tools' }}/actions/claude-review/prompt.md
           WORK_DIR: ${{ runner.temp }}/claude-review
         run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
       - id: claude
@@ -97,8 +98,8 @@ jobs:
           CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
       - shell: bash
         env:
-          NAME: ${{ matrix.case }}
-          RUN: 1
+          NAME: ${{ matrix.case }}-${{ matrix.arm }}
+          RUN: ${{ matrix.run }}
           CLASSIFY: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}/classify.jq
           CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
           STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
