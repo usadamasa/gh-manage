@@ -91,10 +91,10 @@ release edit 1.2.3 --repo usadamasa/example --draft=false" ]
   [ "$status" -eq 0 ]
   grep -qx 'release create hello-1.2.3 --repo usadamasa/example --draft --target abc123 --title hello-1.2.3 --generate-notes' "$TEST_TMPDIR/gh.calls"
   # PUBLISH=false では draft のまま残す
-  ! grep -q '^release edit' "$TEST_TMPDIR/gh.calls"
+  run ! grep -q '^release edit' "$TEST_TMPDIR/gh.calls"
 
   rm "$TEST_TMPDIR/gh.calls"
   GH_STUB_VIEW_EXIT=0 TAG=hello-1.2.3 CREATE=true TARGET=abc123 run --separate-stderr "$ACTION_DIR/upload.sh" "$TEST_TMPDIR/out"
   [ "$status" -eq 0 ]
-  ! grep -q '^release create' "$TEST_TMPDIR/gh.calls"
+  run ! grep -q '^release create' "$TEST_TMPDIR/gh.calls"
 }
