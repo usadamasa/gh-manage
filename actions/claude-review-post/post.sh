@@ -27,8 +27,10 @@ if [[ ! "$MAX_ROUNDS" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 readonly CONTEXT=claude-review
-# コマンドを取れなかったときの本文の先頭に置く。claude-review comment が書くレビューのマーカーと同じ
-readonly MARKER='<!-- claude-review -->'
+# コマンドを取れなかったときの本文の先頭に置く。claude-review comment が書く上限の知らせのマーカーと同じにする。
+# レビューのマーカーで始まらないので、レビューの回数に入らず (取得の一時的な失敗で回数を減らさない)、最新のレビューを読む側にも拾われない。
+# 次のレビューと次の知らせは、このコメントを隠す
+readonly NOTICE_MARKER='<!-- claude-review:limit -->'
 # GitHub のレビューの本文の上限 (文字数)。action の input には出さず、テストが切り方を小さな値で確かめるのに使う
 readonly MAX_BODY_CHARS=${MAX_BODY_CHARS:-65536}
 if [[ ! "$MAX_BODY_CHARS" =~ ^[1-9][0-9]*$ ]]; then
@@ -65,7 +67,7 @@ if [ -x "${CLAUDE_REVIEW_BIN:-}" ]; then
     MAX_ROUNDS="$MAX_ROUNDS" MAX_BODY_CHARS="$MAX_BODY_CHARS" "$CLAUDE_REVIEW_BIN" comment)
 else
   bin_ready=false
-  printf '%s\n' "$MARKER" \
+  printf '%s\n' "$NOTICE_MARKER" \
     "### claude-review · error · [\`${HEAD_SHA:0:7}\`](https://github.com/$REPO/pull/$PR_NUMBER/commits/$HEAD_SHA) · [run]($RUN_URL)" \
     '' '> [!CAUTION]' '> claude-review のコマンドを用意できず、レビューの結果を書けなかった。risk は high にした。' '' \
     "<!-- claude-review:agent レビューを得られなかった。ラベル ${TRIGGER_LABEL//>/} を付け直さず、run の失敗を報告する。 -->" \

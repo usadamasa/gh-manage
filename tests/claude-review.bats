@@ -585,7 +585,7 @@ EOF_STUB
   [ "$status" -ne 0 ]
 }
 
-@test "post: コマンドを取れなかったら、決まった文の error の high を書き、ラベルを付け外しして、最後に exit 非 0" {
+@test "post: コマンドを取れなかったら、回数に入らない決まった文の error の high を書き、ラベルを付け外しして、最後に exit 非 0" {
   local bin
   write_reviews 'R1:true:false:<!-- claude-review -->old'
   write_pr_labels 'risk: low' claude-review
@@ -604,7 +604,8 @@ EOF_STUB
     # 前のレビューは隠さない (指摘を残す)
     run grep -q minimizeComment "$GH_LOG"
     [ "$status" -ne 0 ]
-    [ "$(head -n 1 "$WORK_DIR/review.md")" = '<!-- claude-review -->' ]
+    # レビューのマーカーで始めない (レビューの回数に数えさせない)。上限の知らせと同じマーカーなので、次のレビューが隠す
+    [ "$(head -n 1 "$WORK_DIR/review.md")" = '<!-- claude-review:limit -->' ]
     grep -qx '> \[!CAUTION\]' "$WORK_DIR/review.md"
     grep -q "commits/$HEAD_SHA" "$WORK_DIR/review.md"
     [ "$(agent_comment)" = 'レビューを得られなかった。ラベル review を付け直さず、run の失敗を報告する。' ]
