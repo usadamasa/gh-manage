@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.14](https://github.com/usadamasa/gh-manage/compare/v2026.1228.13...v2026.1228.14) - 2026-12-28
+
+### Features
+- setup-nix を macOS の runner で速くする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/238
+
 ## [v2026.1228.13](https://github.com/usadamasa/gh-manage/compare/v2026.1228.12...v2026.1228.13) - 2026-12-28
 
 ### Refactoring
