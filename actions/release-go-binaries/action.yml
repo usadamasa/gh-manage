@@ -1,0 +1,86 @@
+name: 'release-go-binaries'
+description: 'Build Go binaries for each platform, upload them with checksums to a draft release and publish it'
+
+# 他のリポジトリからも呼ばれる共有の action。呼び方は同じディレクトリの README.md
+inputs:
+  tag:
+    description: 'Tag of the release to upload to. Required unless upload is "false"'
+    required: false
+    default: ''
+  packages:
+    description: 'One "<name>=<package path>" per line. Each is built as <name>-<GOOS>-<GOARCH>'
+    required: true
+  platforms:
+    description: 'Space separated "<GOOS>-<GOARCH>"'
+    required: false
+    default: 'linux-amd64 linux-arm64 darwin-arm64'
+  working-directory:
+    description: 'Directory of the Go module to build in'
+    required: false
+    default: '.'
+  ldflags:
+    description: 'ldflags appended after "-s -w -buildid="'
+    required: false
+    default: ''
+  extra-files:
+    description: 'One path per line (relative to working-directory). Uploaded beside the binaries and listed in the checksums'
+    required: false
+    default: ''
+  checksums:
+    description: 'File name of the checksums asset'
+    required: false
+    default: 'checksums.txt'
+  upload:
+    description: 'Only build and write the checksums when "false" (to compare them with the ones kept in the repository)'
+    required: false
+    default: 'true'
+  create:
+    description: 'Create a draft release (and the tag at the checked-out commit) when "true" and the release does not exist'
+    required: false
+    default: 'false'
+  publish:
+    description: 'Publish the release after the upload unless "false"'
+    required: false
+    default: 'true'
+  token:
+    description: 'Token with contents: write. Passed only to the upload step'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  dir:
+    description: 'Directory that holds the built binaries and the checksums file'
+    value: ${{ steps.build.outputs.dir }}
+
+runs:
+  using: 'composite'
+  steps:
+    # Go は go.mod の版に build.sh が固定し、runner の Go が取ってくる。この step に token は渡さない
+    - name: Build
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        PLATFORMS: ${{ inputs.platforms }}
+        LDFLAGS: ${{ inputs.ldflags }}
+        EXTRA_FILES: ${{ inputs.extra-files }}
+        CHECKSUMS: ${{ inputs.checksums }}
+      run: |
+        "$GITHUB_ACTION_PATH/build.sh" "$RUNNER_TEMP/release-go-binaries"
+        printf 'dir=%s\n' "$RUNNER_TEMP/release-go-binaries" >>"$GITHUB_OUTPUT"
+
+    - name: Upload the assets and publish the release
+      if: inputs.upload != 'false'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TAG: ${{ inputs.tag }}
+        CHECKSUMS: ${{ inputs.checksums }}
+        CREATE: ${{ inputs.create }}
+        PUBLISH: ${{ inputs.publish }}
+      run: |
+        TARGET=$(git rev-parse HEAD)
+        export TARGET
+        "$GITHUB_ACTION_PATH/upload.sh" "$RUNNER_TEMP/release-go-binaries"
