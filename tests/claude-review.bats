@@ -8,6 +8,13 @@ bats_require_minimum_version 1.5.0
 REVIEW_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/../actions/claude-review" && pwd)"
 POST_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/../actions/claude-review-post" && pwd)"
 
+# prepare.sh が呼ぶ claude-review は、action が Release から取る代わりに、この commit の cmd/claude-review をビルドして渡す
+setup_file() {
+  CLAUDE_REVIEW_BIN="$BATS_FILE_TMPDIR/claude-review"
+  (cd "$BATS_TEST_DIRNAME/.." && go build -o "$CLAUDE_REVIEW_BIN" ./cmd/claude-review)
+  export CLAUDE_REVIEW_BIN
+}
+
 setup() {
   TEST_TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/claude-review-test.XXXXXX")
   mkdir -p "$TEST_TMPDIR/bin" "$TEST_TMPDIR/work"
@@ -102,125 +109,85 @@ review_json() {
   }'
 }
 
-# ---- match-paths.sh ----
+# ---- fetch-bin.sh ----
+# 高リスクパスの照合 (claude-review match-paths) は Go のテスト (internal/claudereview, cmd/claude-review) が見る。
 
-@test "match-paths: 共通の高リスクパスに当たるパスだけを出す" {
-  run bash -c "printf '%s\n' README.md .github/workflows/x.yml plugins/dev-workflow/skills/a/SKILL.md \
-    plugins/harness/go.sum .claude/settings.json internal/cli/root.go Taskfile.yml flake.lock \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' .claude/settings.json .github/workflows/x.yml Taskfile.yml flake.lock \
-    plugins/harness/go.sum)" ]
+# fetch-bin.sh を、中身 "$1" の sha256 を固定した binary.txt と並べて置く。curl は FETCH_SERVED の中身を返し、
+# uname は FETCH_OS と FETCH_MACHINE を返す
+setup_fetch_bin() {
+  mkdir -p "$TEST_TMPDIR/action"
+  cp "$REVIEW_DIR/fetch-bin.sh" "$TEST_TMPDIR/action/fetch-bin.sh"
+  local sha256
+  sha256=$(printf '%s' "$1" | sha256sum | cut -d' ' -f1)
+  printf '# test\nversion v2026.0102.3\nlinux-amd64 %s\nlinux-arm64 %s\n' "$sha256" "$sha256" > "$TEST_TMPDIR/action/binary.txt"
+  cat > "$TEST_TMPDIR/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+[ -z "${FETCH_FAIL:-}" ] || exit 22
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --output ]; then printf '%s' "$FETCH_SERVED" > "$2"; fi
+  shift
+done
+STUB
+  cat > "$TEST_TMPDIR/bin/uname" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+  -s) printf '%s\n' "${FETCH_OS:-Linux}" ;;
+  -m) printf '%s\n' "${FETCH_MACHINE:-x86_64}" ;;
+esac
+STUB
+  chmod +x "$TEST_TMPDIR/bin/curl" "$TEST_TMPDIR/bin/uname"
+  export FETCH_SERVED=$1
+  unset FETCH_FAIL FETCH_OS FETCH_MACHINE
 }
 
-@test "match-paths: 接頭辞の付いた textlint の設定 (base.textlintrc.json) も当たる" {
-  run bash -c "printf '%s\n' .textlintrc.json skills/a/base.textlintrc.json skills/a/textlintrc.md \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
+@test "fetch-bin: 固定した版のバイナリを Release から取り、sha256 が合えば実行できる形で置いて bin に出す" {
+  setup_fetch_bin 'binary-body'
+  FETCH_MACHINE=aarch64 run "$TEST_TMPDIR/action/fetch-bin.sh"
 
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' .textlintrc.json skills/a/base.textlintrc.json)" ]
+  [ "$(output_value bin)" = "$WORK_DIR/bin/claude-review" ]
+  [ -x "$WORK_DIR/bin/claude-review" ]
+  [ "$(cat "$WORK_DIR/bin/claude-review")" = 'binary-body' ]
+  grep -q -- 'https://github.com/usadamasa/gh-manage/releases/download/v2026.0102.3/claude-review-linux-arm64$' "$GH_LOG"
 }
 
-@test "match-paths: go-arch-lint の設定は .golangci.yml と同じく当たる" {
-  run bash -c "printf '%s\n' .go-arch-lint.yml sub/.go-arch-lint.yaml docs/go-arch-lint.md \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
+@test "fetch-bin: sha256 が合わない物は置かず、bin を出さずに exit 非 0" {
+  setup_fetch_bin 'binary-body'
+  FETCH_SERVED='tampered-body' run "$TEST_TMPDIR/action/fetch-bin.sh"
 
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' .go-arch-lint.yml sub/.go-arch-lint.yaml)" ]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'sha256'* ]]
+  [ -z "$(output_value bin)" ]
+  [ -z "$(ls -A "$WORK_DIR/bin")" ]
 }
 
-@test "match-paths: Claude Code の plugin がコマンドの実行や接続先を決めるファイルは、ルートでも plugins/ の下でも当たる" {
-  local paths
-  paths=$(printf '%s\n' .claude-plugin/marketplace.json .claude-plugin/plugin.json .lsp.json bin/orm \
-    hooks/hooks.json monitors/monitors.json plugins/x/.lsp.json plugins/x/.mcp.json plugins/x/bin/tool \
-    plugins/x/hooks/hooks.json plugins/x/monitors/monitors.json servers/db.dxt servers/db.mcpb)
-  run "$REVIEW_DIR/match-paths.sh" "$REVIEW_DIR/high-risk-paths.txt" <<< "$paths"
+@test "fetch-bin: 取得が失敗したら、前に置いた物も残さずに exit 非 0" {
+  setup_fetch_bin 'binary-body'
+  mkdir -p "$WORK_DIR/bin"
+  printf 'stale' > "$WORK_DIR/bin/claude-review"
+  FETCH_FAIL=1 run "$TEST_TMPDIR/action/fetch-bin.sh"
 
-  [ "$status" -eq 0 ]
-  [ "$output" = "$paths" ]
+  [ "$status" -ne 0 ]
+  [ -z "$(output_value bin)" ]
+  [ -z "$(ls -A "$WORK_DIR/bin")" ]
 }
 
-@test "match-paths: plugin の設定と名前が似ているだけのパスは当たらない" {
-  run bash -c "printf '%s\n' .claude-plugin/icon.png docs/a.lsp.json docs/monitors.md internal/monitors/monitor.go \
-    sbin/tool webhooks/hooks.json docs/mcpb.md \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
+@test "fetch-bin: バイナリの無い OS・CPU と、版や sha256 の形が違う binary.txt では、何も取らずに exit 非 0" {
+  setup_fetch_bin 'binary-body'
+  FETCH_OS=Darwin run "$TEST_TMPDIR/action/fetch-bin.sh"
+  [ "$status" -ne 0 ]
+  FETCH_MACHINE=riscv64 run "$TEST_TMPDIR/action/fetch-bin.sh"
+  [ "$status" -ne 0 ]
 
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
+  printf 'version main\nlinux-amd64 %064d\n' 0 > "$TEST_TMPDIR/action/binary.txt"
+  run "$TEST_TMPDIR/action/fetch-bin.sh"
+  [ "$status" -ne 0 ]
+  printf 'version v2026.0102.3\nlinux-amd64 abc\n' > "$TEST_TMPDIR/action/binary.txt"
+  run "$TEST_TMPDIR/action/fetch-bin.sh"
+  [ "$status" -ne 0 ]
 
-@test "match-paths: 置き場がリポジトリごとに違う script と、version だけの変更がある入れ子の plugin.json は含まない" {
-  run bash -c "printf '%s\n' scripts/validate.sh hooks/register.test.tsx plugins/x/.claude-plugin/plugin.json \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "match-paths: 指示の文章 (CLAUDE.md、AGENTS.md、skill と references の md) は当たらない" {
-  run bash -c "printf '%s\n' CLAUDE.md AGENTS.md plugins/x/CLAUDE.md .claude/skills/x/SKILL.md \
-    .claude/skills/x/references/y.md plugins/harness/skills/z/SKILL.md plugins/harness/skills/z/references/w.md \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "match-paths: .claude/ の下でも実行されるファイルと設定は当たる" {
-  run bash -c "printf '%s\n' .claude/hooks/a.sh .claude/settings.local.json .claude/skills/x/run.py .mcp.json \
-    | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' .claude/hooks/a.sh .claude/settings.local.json .claude/skills/x/run.py .mcp.json)" ]
-}
-
-@test "match-paths: 大文字小文字を区別しない (macOS の既定のファイルシステムでは .Claude/ も .claude/ として読まれる)" {
-  run bash -c "printf '%s\n' .Claude/settings.json .GitHub/workflows/x.yml | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' .Claude/settings.json .GitHub/workflows/x.yml)" ]
-}
-
-@test "match-paths: 当たらなければ何も出さずに exit 0" {
-  run bash -c "printf '%s\n' README.md plugins/dev-workflow/skills/a/SKILL.md | '$REVIEW_DIR/match-paths.sh' '$REVIEW_DIR/high-risk-paths.txt'"
-
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-}
-
-@test "match-paths: パターンが 1 つも無いファイルは exit 2 (全部を low 側へ通さない)" {
-  printf '# comment only\n\n' > "$TEST_TMPDIR/empty.txt"
-  run bash -c "printf 'README.md\n' | '$REVIEW_DIR/match-paths.sh' '$TEST_TMPDIR/empty.txt'"
-
-  [ "$status" -eq 2 ]
-}
-
-@test "match-paths: 自己変更パスは、判定を決めるファイルと呼び出しの workflow に当たり、README・テスト・ほかの action には当たらない" {
-  local paths
-  paths=$(printf '%s\n' .github/workflows/claude-review.yaml .github/workflows/claude-review.yml \
-    actions/claude-review-post/action.yml actions/claude-review-post/post.sh actions/claude-review-post/render.jq \
-    actions/claude-review/action.yml actions/claude-review/high-risk-paths.txt actions/claude-review/prompt.md \
-    actions/claude-review/schema.json actions/claude-review/self-paths.txt actions/claude-review/verdict.sh)
-  run "$REVIEW_DIR/match-paths.sh" "$REVIEW_DIR/self-paths.txt" <<< "$paths
-.github/workflows/ci.yaml
-.github/workflows/claude-review-eval.yaml
-actions/claude-review/README.md
-actions/setup-nix/action.yml
-docs/actions/claude-review/prompt.md
-tests/claude-review.bats"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "$paths" ]
-}
-
-@test "match-paths: 自己変更パスは、actions/claude-review と claude-review-post に今あるファイルを README 以外すべて含む" {
-  local files
-  files=$(cd "$REVIEW_DIR/../.." && find actions/claude-review actions/claude-review-post -type f ! -name README.md | LC_ALL=C sort)
-  run "$REVIEW_DIR/match-paths.sh" "$REVIEW_DIR/self-paths.txt" <<< "$files"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "$files" ]
+  [ ! -s "$GH_LOG" ]
 }
 
 # ---- prepare.sh ----

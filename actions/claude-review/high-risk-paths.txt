@@ -3,8 +3,8 @@
 # 対象は実行されるファイルと設定。指示の文章 (CLAUDE.md、AGENTS.md、skill と references の md) は含めない
 # (文言だけの変更か規則を変える変更かの分け方は prompt.md にある)。
 # どのリポジトリにも共通のパターンだけを置き、リポジトリ固有のものは action の入力 high-risk-paths で足す。
-# 1 行 1 つの拡張正規表現 (grep -Ei)。リポジトリのルートからのパス全体に当てる。# で始まる行と空行は読まない。
-# パターンが 1 つも無いと match-paths.sh は exit 2 で止まる (一覧が空のまま判定させない)。
+# 1 行 1 つの正規表現 (Go の regexp の文法。大文字小文字を区別しない)。リポジトリのルートからのパス全体に当てる。
+# # で始まる行と空行は読まない。パターンが 1 つも無いと claude-review match-paths は exit 2 で止まる (一覧が空のまま判定させない)。
 
 # workflow・actions.lock・dependabot と、このレビューを呼ぶ workflow (high-risk-paths の入力を含む)
 ^\.github/

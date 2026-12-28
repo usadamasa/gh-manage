@@ -13,7 +13,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   high-risk-paths:
-    description: 'Extra newline-separated extended regexes (grep -Ei) for paths whose changes Claude must check for behavior changes'
+    description: 'Extra newline-separated case-insensitive regexes (Go regexp syntax) for paths whose changes Claude must check for behavior changes'
     required: false
     default: ''
   review-instructions:
@@ -54,11 +54,21 @@ runs:
         WORK_DIR: ${{ runner.temp }}/claude-review
       run: '"$GITHUB_ACTION_PATH/rounds.sh"'
 
+    # 判定のコマンド (cmd/claude-review) は、binary.txt が固定した版のバイナリを Release から取り、sha256 を確かめて使う。
+    # 取れないか sha256 が合わなければ step が落ち、呼び出し側の job が high の error を後段へ渡す。この step には token を渡さない
+    - id: bin
+      if: steps.rounds.outputs.proceed == 'true'
+      shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/claude-review
+      run: '"$GITHUB_ACTION_PATH/fetch-bin.sh"'
+
     - id: prepare
       if: steps.rounds.outputs.proceed == 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
         REPO: ${{ github.repository }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}

@@ -7,6 +7,13 @@ ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 EVAL_DIR="$ROOT/scripts/claude-review-eval"
 CASE_FIXTURE="$ROOT/tests/fixtures/claude-review-eval/case"
 
+# actions/claude-review/prepare.sh が呼ぶ claude-review は、この commit の cmd/claude-review をビルドして渡す
+setup_file() {
+  CLAUDE_REVIEW_BIN="$BATS_FILE_TMPDIR/claude-review"
+  (cd "$ROOT" && go build -o "$CLAUDE_REVIEW_BIN" ./cmd/claude-review)
+  export CLAUDE_REVIEW_BIN
+}
+
 setup() {
   TEST_TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/claude-review-eval-test.XXXXXX")
   export WORK_DIR="$TEST_TMPDIR/work"

@@ -1,0 +1,7 @@
+# fetch-bin.sh が取る claude-review のバイナリ (cmd/claude-review) の版と sha256。
+# 版は gh-manage の Release のタグで、sha256 はその Release の claude-review-checksums.txt と同じ値。
+# action の script は、ここで固定した版のバイナリを使う。同じ commit の cmd/claude-review ではない。
+# Go の判定を変えたら、その変更が入った Release が出た後に `scripts/pin-claude-review.sh <タグ>` でここを上げる。
+version v2026.1228.16
+linux-amd64 05b68295eceaf5334aaa4e15bee622765b74b9314d5fca27d15806f54dc796a0
+linux-arm64 e3d129ae857d68a5ded68f33b8da02c6e983a327a2480d80e8fe4dc06980eb1a
