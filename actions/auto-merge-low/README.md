@@ -48,7 +48,8 @@ workflow の無効化は apply で戻らない。無効にした後に `settings
 
 workflow のファイル名は、`settings/repos/<repo>.yaml` の `actions_policies` の `workflow_path` と揃える。
 public のリポジトリでは `pull_request_target` が既定の policy で止まるので、使うイベントを全て `allowed_events` に書く。
-ラベル `hold` と `auto-merged` も同じファイルで宣言する。例は [agents-daemon.yaml](../../settings/repos/agents-daemon.yaml)。
+ラベル `hold` と `auto-merged` も同じファイルで宣言する。
+既定ブランチへの push で `ci-status-check` が動かないリポジトリでは、既定ブランチの CI の条件が満たされず、どの PR もマージされない。例は [agents-daemon.yaml](../../settings/repos/agents-daemon.yaml)。
 
 ```yaml
 name: auto-merge-low
