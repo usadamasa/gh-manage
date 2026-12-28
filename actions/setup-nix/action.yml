@@ -16,11 +16,18 @@ runs:
   using: 'composite'
   steps:
     # 3.25.0 が作る store の DB は cache-nix-action v7.0.2 が merge できない。
-    # https://github.com/nix-community/cache-nix-action/issues/372 が直ったバージョンに上げたら source-tag を外す
-    - name: Install Nix
+    # https://github.com/nix-community/cache-nix-action/issues/372 が直ったバージョンに上げたら、
+    # この step を消して下の step の if を外す
+    - name: Install Nix (pinned for the store cache)
+      if: inputs.cache == 'true'
       uses: DeterminateSystems/nix-installer-action@v23
       with:
         source-tag: v3.24.5
+
+    # cache を使わないなら固定は要らない。macOS では 3.24.5 の install が新しい版より 20 秒ほど遅い
+    - name: Install Nix
+      if: inputs.cache != 'true'
+      uses: DeterminateSystems/nix-installer-action@v23
 
     # 保存は job の終わり (post step) に走るので、後の nix-develop が取った devShell も入る。
     # PR の ref に保存した cache は他の PR から読めないので、保存は default branch の run だけにする。
@@ -34,6 +41,13 @@ runs:
         restore-prefixes-first-match: ${{ inputs.devshell == 'default' && format('nix-{0}-', runner.os) || format('nix-devshell-{0}-{1}-', inputs.devshell, runner.os) }}
         save: ${{ github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         gc-max-store-size: 2G
+
+    # flake の入力 (nixpkgs の source など) を tarball の cache へ置く。先に置かないと、nix develop が同じ入力を
+    # binary cache から store へ展開する。nixpkgs はファイルの数が多く、macOS ではこの展開に 20〜30 秒かかる。
+    # substitute を切るのは、この command にも binary cache から取らせないため
+    - name: Fetch flake inputs
+      shell: bash
+      run: nix flake prefetch-inputs --option substitute false
 
     # devShell の PATH と env を GITHUB_PATH / GITHUB_ENV に書くので、以後の step は素で動く。
     # --profile は devShell を GC root にして、保存前の GC で消えないようにする
