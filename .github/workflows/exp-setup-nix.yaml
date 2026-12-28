@@ -25,10 +25,10 @@ jobs:
           - macos-latest
           - ubuntu-latest
         variant:
-          - det
-          - det-lazy
           - det-latest
-          - cachix
+          - det-latest-metadata
+          - det-latest-prefetch
+          - det-metadata
           - quick
           - det-cache
           - quick-cache
@@ -38,26 +38,14 @@ jobs:
           persist-credentials: false
 
       - name: Install Nix (determinate, pinned)
-        if: matrix.variant == 'det' || matrix.variant == 'det-cache'
+        if: matrix.variant == 'det-metadata' || matrix.variant == 'det-cache'
         uses: DeterminateSystems/nix-installer-action@v23
         with:
           source-tag: v3.24.5
-
-      - name: Install Nix (determinate, pinned, lazy-trees)
-        if: matrix.variant == 'det-lazy'
-        uses: DeterminateSystems/nix-installer-action@v23
-        with:
-          source-tag: v3.24.5
-          extra-conf: |
-            lazy-trees = true
 
       - name: Install Nix (determinate, latest)
-        if: matrix.variant == 'det-latest'
+        if: startsWith(matrix.variant, 'det-latest')
         uses: DeterminateSystems/nix-installer-action@v23
-
-      - name: Install Nix (cachix)
-        if: matrix.variant == 'cachix'
-        uses: cachix/install-nix-action@v32.1.1
 
       - name: Install Nix (quick)
         if: matrix.variant == 'quick' || matrix.variant == 'quick-cache'
@@ -72,6 +60,15 @@ jobs:
           gc-max-store-size: 2G
 
       - run: nix --version && nix config show | grep -E '^(lazy-trees|substituters|max-substitution-jobs|http-connections) '
+
+      # flake の入力を binary cache から store へ写させず、tarball の cache に置く
+      - name: Fetch inputs (metadata)
+        if: endsWith(matrix.variant, '-metadata')
+        run: nix flake metadata --option substitute false
+
+      - name: Fetch inputs (prefetch-inputs)
+        if: endsWith(matrix.variant, '-prefetch')
+        run: nix flake prefetch-inputs --option substitute false
 
       - name: Load devShell
         uses: nicknovitski/nix-develop@v1.2.1
