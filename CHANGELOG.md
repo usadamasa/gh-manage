@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.19](https://github.com/usadamasa/gh-manage/compare/v2026.1228.18...v2026.1228.19) - 2026-12-28
+
+### Features
+- feat(actions): Go のバイナリを Release へ載せる共有の action を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/253
+
 ## [v2026.1228.18](https://github.com/usadamasa/gh-manage/compare/v2026.1228.17...v2026.1228.18) - 2026-12-28
 
 ### Refactoring
