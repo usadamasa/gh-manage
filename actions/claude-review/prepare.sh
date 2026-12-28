@@ -3,7 +3,7 @@
 # 差分は event の SHA に固定して取る (レビューと status を同じ head SHA に結びつける)。
 #
 # 入力 (env): REPO, BASE_SHA, HEAD_SHA, HAS_CLAUDE_TOKEN (true / false), WORK_DIR (絶対パス), GITHUB_OUTPUT
-#             MAX_FILES (既定 300。compare API が返す files の上限), MAX_DIFF_BYTES (既定 60000)
+#             MAX_FILES (既定 300。compare API が返す files の上限), MAX_DIFF_BYTES (既定 110000)
 #             EXTRA_HIGH_RISK_PATHS (high-risk-paths.txt に足すパターン。改行区切り), REVIEW_INSTRUCTIONS (prompt に足す指示)
 # 出力 (GITHUB_OUTPUT): call-claude (true / false), skip-reason, forced-paths, high-risk-paths, prompt, schema
 #
@@ -14,7 +14,10 @@ set -euo pipefail
 
 : "${REPO:?}" "${BASE_SHA:?}" "${HEAD_SHA:?}" "${HAS_CLAUDE_TOKEN:?}" "${WORK_DIR:?}" "${GITHUB_OUTPUT:?}"
 readonly MAX_FILES=${MAX_FILES:-300}
-readonly MAX_DIFF_BYTES=${MAX_DIFF_BYTES:-60000}
+readonly MAX_DIFF_BYTES=${MAX_DIFF_BYTES:-110000}
+# claude-code-action は全ての input を JSON にした環境変数 (ALL_INPUTS) も作る。Linux は環境変数 1 つを 128 KiB (131072 bytes)
+# までに限るので、prompt 以外の input の分として 8 KiB を空ける
+readonly MAX_PROMPT_JSON_BYTES=122880
 readonly EXTRA_HIGH_RISK_PATHS=${EXTRA_HIGH_RISK_PATHS:-}
 readonly REVIEW_INSTRUCTIONS=${REVIEW_INSTRUCTIONS:-}
 
@@ -113,4 +116,9 @@ ${high_risk_paths:-なし}
 $(cat "$WORK_DIR/pr.diff")
 </${tag}>"
 readonly prompt
+prompt_json_bytes=$(printf '%s' "$prompt" | jq -Rs . | wc -c | tr -d ' ')
+readonly prompt_json_bytes
+if [ "$prompt_json_bytes" -gt "$MAX_PROMPT_JSON_BYTES" ]; then
+  finish false "prompt が JSON にすると ${prompt_json_bytes} bytes で、環境変数で渡せる上限 ${MAX_PROMPT_JSON_BYTES} bytes を超える (差分は ${diff_bytes} bytes)" ""
+fi
 finish true "" "$prompt"

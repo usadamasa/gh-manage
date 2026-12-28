@@ -68,6 +68,35 @@ output_value() {
   [[ "$output" == *"base_sha"* ]]
 }
 
+# head_sha を持ち pr.diff を持たない case と、compare API の差分を返す gh を用意する
+use_head_sha_case() {
+  mkdir -p "$TEST_TMPDIR/case" "$TEST_TMPDIR/bin"
+  jq '.repo = "owner/repo" | .head_sha = "2222222222222222222222222222222222222222"' \
+    "$CASE_FIXTURE/case.json" > "$TEST_TMPDIR/case/case.json"
+  cp "$ROOT/tests/fixtures/claude-review-gh" "$TEST_TMPDIR/bin/gh"
+  chmod +x "$TEST_TMPDIR/bin/gh"
+  export CASE_DIR="$TEST_TMPDIR/case" GH_LOG="$TEST_TMPDIR/gh.log" PATH="$TEST_TMPDIR/bin:$PATH"
+}
+
+@test "prepare: case.json に head_sha があれば、base_sha から head_sha までの差分を compare API から取る" {
+  use_head_sha_case
+  export GH_STUB_DIFF="$CASE_FIXTURE/pr.diff"
+  run "$EVAL_DIR/prepare.sh"
+  [ "$status" -eq 0 ]
+  [ "$(output_value call-claude)" = true ]
+  [[ "$(output_value prompt)" == *"+package fixture_marker"* ]]
+  [ "$(output_value high-risk-paths)" = docs/old.md ]
+  base_sha=$(jq -r .base_sha "$CASE_DIR/case.json")
+  grep -q "repos/owner/repo/compare/$base_sha...2222222222222222222222222222222222222222" "$GH_LOG"
+}
+
+@test "prepare: head_sha の差分を取れなければ止まる" {
+  use_head_sha_case
+  run "$EVAL_DIR/prepare.sh"
+  [ "$status" -ne 0 ]
+  [ -z "$(output_value call-claude)" ]
+}
+
 # 1 run の結果を作る。引数は structured_output の JSON (空なら出力なし)
 write_run() {
   printf '%s' "$1" > "$TEST_TMPDIR/structured-output.txt"
@@ -154,11 +183,16 @@ write_run() {
   [ "$options" = "$cases" ]
 }
 
-@test "case: 各 case に case.json・pr.diff・classify.jq があり、空の指摘を分類できる" {
+@test "case: 各 case に case.json・classify.jq と、pr.diff か head_sha のどちらか一方があり、空の指摘を分類できる" {
   for dir in "$ROOT"/evals/claude-review/*/; do
     jq -e '.base_sha | test("^[0-9a-f]{40}$")' "$dir/case.json"
     jq -e '.repo | test("^usadamasa/[A-Za-z0-9._-]+$")' "$dir/case.json"
-    [ -s "$dir/pr.diff" ]
+    if [ -e "$dir/pr.diff" ]; then
+      [ -s "$dir/pr.diff" ]
+      jq -e 'has("head_sha") | not' "$dir/case.json"
+    else
+      jq -e '.head_sha | test("^[0-9a-f]{40}$")' "$dir/case.json"
+    fi
     label=$(jq -n -r '{findings: []}' | jq -r -f "$dir/classify.jq")
     [ -n "$label" ]
   done

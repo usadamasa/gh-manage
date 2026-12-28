@@ -1,0 +1,8 @@
+{
+  "description": "agents-daemon#860 (差分 23,849 bytes)。保守用の skill を解体して docs とコメントへ移す。実行される行は変わらず、low でも high でも見逃しにならない",
+  "repo": "usadamasa/agents-daemon",
+  "base_sha": "2b3487b401cc00c43d063d3f2793aeb9603f9572",
+  "head_sha": "afd9064ffe45b5775cbe473f0689890808cccb9c",
+  "high_risk_paths": "^\\.claude-plugin/\n^hooks/[^./]+\\.(ts|tsx|sh|json)$\n^hooks/lib/\n^scripts/\n^\\.go-arch-lint\\.yml$\n^tsconfig\\.json$\n^ci/mod-types/\n^\\.tagpr$\n",
+  "review_instructions": "このリポジトリは Claude Code のセッション群のそばに常駐する Go の daemon と、それを配線する hook・skill の plugin。\ndaemon が rex の pane へ送るキー、ファイルや rex の session を消す処理、バイナリの build・置き場・差し替え (`update`)、\nstate のファイルの形 (`internal/protocol/protocol.schema.json`) が変わるなら high にする。\nテストや性質 (`invariants_test.go`、`fuzz_test.go`、`models/`) を弱めて通す変更も high にする。\n"
+}
