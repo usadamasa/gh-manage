@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	"github.com/cli/go-gh/v2/pkg/auth"
-	gogithub "github.com/google/go-github/v93/github"
+	gogithub "github.com/google/go-github/v94/github"
 )
 
 const host = "github.com"

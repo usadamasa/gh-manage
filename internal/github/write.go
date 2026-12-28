@@ -4,9 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 
-	gogithub "github.com/google/go-github/v93/github"
+	gogithub "github.com/google/go-github/v94/github"
 
 	"github.com/usadamasa/gh-manage/internal/config"
 )
@@ -128,7 +127,7 @@ func (c *Client) UpsertLabel(ctx context.Context, owner, repo, labelName string,
 		return err
 	}
 	if _, ok := live.Labels[labelName]; ok {
-		_, _, err := c.api.Issues.UpdateLabel(ctx, owner, repo, url.PathEscape(labelName),
+		_, _, err := c.api.Issues.UpdateLabel(ctx, owner, repo, labelName,
 			gogithub.UpdateIssueLabelRequest{Color: &l.Color, Description: &l.Description})
 		return wrap("update label "+labelName, err)
 	}
@@ -138,9 +137,9 @@ func (c *Client) UpsertLabel(ctx context.Context, owner, repo, labelName string,
 }
 
 // DeleteLabel deletes the label called labelName.
-// go-github は名前を escape しない。label 名には空白や : や / が入る。
+// label 名には空白や : や / が入る。escape は go-github がするので、ここで重ねない。
 func (c *Client) DeleteLabel(ctx context.Context, owner, repo, labelName string) error {
-	_, err := c.api.Issues.DeleteLabel(ctx, owner, repo, url.PathEscape(labelName))
+	_, err := c.api.Issues.DeleteLabel(ctx, owner, repo, labelName)
 	return wrap("delete label "+labelName, err)
 }
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	gogithub "github.com/google/go-github/v93/github"
+	gogithub "github.com/google/go-github/v94/github"
 
 	"github.com/usadamasa/gh-manage/internal/config"
 )
@@ -95,7 +95,7 @@ func (c *Client) updateSecretScanning(ctx context.Context, owner, repo string, s
 	if v := sec.SecretScanningPushProtection; v != nil {
 		body.SecretScanningPushProtection = &gogithub.SecretScanningPushProtection{Status: featureStatus(*v)}
 	}
-	_, _, err := c.api.Repositories.Edit(ctx, owner, repo, &gogithub.Repository{SecurityAndAnalysis: &body})
+	_, _, err := c.api.Repositories.Update(ctx, owner, repo, gogithub.UpdateRepositoryRequest{SecurityAndAnalysis: &body})
 	return wrap("update secret scanning", err)
 }
 
@@ -107,7 +107,7 @@ func (c *Client) updateCodeQLDefaultSetup(ctx context.Context, owner, repo strin
 	if *enabled {
 		state = "configured"
 	}
-	_, _, err := c.api.CodeScanning.UpdateDefaultSetupConfiguration(ctx, owner, repo, &gogithub.UpdateDefaultSetupConfigurationOptions{State: state})
+	_, _, err := c.api.CodeScanning.UpdateDefaultSetupConfiguration(ctx, owner, repo, gogithub.UpdateDefaultSetupConfigurationRequest{State: &state})
 	// go-github は 202 (受け付けて非同期に処理する) もエラーで返す
 	if _, accepted := errors.AsType[*gogithub.AcceptedError](err); accepted {
 		return nil
