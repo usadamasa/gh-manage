@@ -8,7 +8,7 @@ bats_require_minimum_version 1.5.0
 REVIEW_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/../actions/claude-review" && pwd)"
 POST_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/../actions/claude-review-post" && pwd)"
 
-# prepare.sh が呼ぶ claude-review は、action が Release から取る代わりに、この commit の cmd/claude-review をビルドして渡す
+# prepare.sh とテストが呼ぶ claude-review は、action が Release から取る代わりに、この commit の cmd/claude-review をビルドして渡す
 setup_file() {
   CLAUDE_REVIEW_BIN="$BATS_FILE_TMPDIR/claude-review"
   (cd "$BATS_TEST_DIRNAME/.." && go build -o "$CLAUDE_REVIEW_BIN" ./cmd/claude-review)
@@ -476,150 +476,11 @@ write_sized_diff() {
   [[ "$(output_value prompt)" == *"+tail-line"* ]]
 }
 
-# ---- verdict.sh ----
-
-# テストが STRUCTURED_OUTPUT に置いた Claude の出力を、action.yml と同じくファイルに書いてから verdict.sh を動かす。
-# verdict.sh には STRUCTURED_OUTPUT の環境変数を見せない (Linux は環境変数 1 つを 128 KiB までに限る)。
-# 標準出力の JSON だけを読む (::warning:: は標準エラーへ出る)
-verdict() {
-  printf '%s' "${STRUCTURED_OUTPUT-}" > "$TEST_TMPDIR/structured-output.json"
-  run --separate-stderr env -u STRUCTURED_OUTPUT STRUCTURED_OUTPUT_FILE="$TEST_TMPDIR/structured-output.json" \
-    "$REVIEW_DIR/verdict.sh"
-  [ "$status" -eq 0 ]
-  printf '%s' "$output" | jq -e "$1"
-}
-
-@test "verdict: 検証を通った low は low、source は claude で、レビューを残す" {
-  export STRUCTURED_OUTPUT="$(review_json low)"
-  verdict '.risk == "low" and .source == "claude" and .claude_risk == "low"
-    and .risk_reason == "文書だけの変更" and .summary == "README の誤字を直す変更"
-    and (.findings | length) == 1 and .review_error == ""'
-}
-
-@test "verdict: 128 KiB を超える structured_output もファイルから読み、指摘を全て残す" {
-  # setup が export した変数なので export を外す。bats の子のプロセス (jq) にも環境変数の上限が掛かる
-  export -n STRUCTURED_OUTPUT
-  STRUCTURED_OUTPUT="$(review_json high | jq -c '.findings = [range(400) as $i | .findings[0]
-    | .problem = ("p" * 400) | .path = "src/\($i).go"]')"
-  [ "${#STRUCTURED_OUTPUT}" -gt 131072 ]
-  verdict '.risk == "high" and .source == "claude" and (.findings | length) == 400 and .review_error == ""'
-}
-
-@test "verdict: Claude の high は high、source は claude" {
-  export STRUCTURED_OUTPUT="$(review_json high)"
-  verdict '.risk == "high" and .source == "claude" and .claude_risk == "high"'
-}
-
-@test "verdict: 高リスクパスに触れても Claude の low は low、source は claude で、当たったパスを残す" {
-  export HIGH_RISK_PATHS=$'.github/a.yml\n.claude/hooks/b.sh' STRUCTURED_OUTPUT="$(review_json low)"
-  verdict '.risk == "low" and .source == "claude" and .risk_reason == "文書だけの変更"
-    and .paths == [".github/a.yml", ".claude/hooks/b.sh"]'
-}
-
-@test "verdict: 高リスクパスに触れて Claude が失敗したら high、source は error" {
-  export HIGH_RISK_PATHS='.github/a.yml' CLAUDE_OUTCOME='failure'
-  verdict '.risk == "high" and .source == "error" and .claude_risk == null
-    and .review_error != "" and .paths == [".github/a.yml"]'
-}
-
-@test "verdict: 自己変更パスに触れたら Claude の low でも high、source は path で、レビューは残す" {
-  export FORCED_PATHS='.github/workflows/claude-review.yaml' STRUCTURED_OUTPUT="$(review_json low)"
-  export HIGH_RISK_PATHS=$'.github/workflows/claude-review.yaml\nflake.lock'
-  verdict '.risk == "high" and .source == "path" and .claude_risk == "low"
-    and .paths == [".github/workflows/claude-review.yaml", "flake.lock"]
-    and .summary == "README の誤字を直す変更" and (.findings | length) == 1'
-}
-
-@test "verdict: 自己変更パスに触れて Claude も失敗したら high、source は path、review_error を残す" {
-  export FORCED_PATHS='actions/claude-review/prompt.md' CLAUDE_OUTCOME='failure'
-  verdict '.risk == "high" and .source == "path" and .claude_risk == null
-    and .review_error != "" and .findings == []'
-}
-
-@test "verdict: skip の理由があれば high、source は error" {
-  export SKIP_REASON='no token' CLAUDE_OUTCOME='skipped'
-  verdict '.risk == "high" and .source == "error" and .risk_reason == "no token" and .review_error == "no token"'
-}
-
-@test "verdict: Claude の step が失敗したら high、source は error" {
-  export CLAUDE_OUTCOME='failure' STRUCTURED_OUTPUT="$(review_json low)"
-  verdict '.risk == "high" and .source == "error" and .findings == []'
-}
-
-@test "verdict: structured_output が空なら high、source は error" {
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: JSON として壊れていれば high、source は error" {
-  export STRUCTURED_OUTPUT='{"risk":"low"'
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: risk が enum の外なら high、source は error" {
-  export STRUCTURED_OUTPUT="$(review_json LOW)"
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: summary が欠けていれば high、source は error" {
-  export STRUCTURED_OUTPUT="$(review_json low | jq -c 'del(.summary)')"
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: risk_reason が欠けていれば high、source は error" {
-  export STRUCTURED_OUTPUT="$(review_json low | jq -c 'del(.risk_reason)')"
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: 指摘の観点が enum の外なら high、source は error" {
-  export STRUCTURED_OUTPUT="$(review_json low | jq -c '.findings[0].aspect = "style"')"
-  verdict '.risk == "high" and .source == "error"'
-}
-
-@test "verdict: 指摘に直し方が無ければ high、source は error" {
-  export STRUCTURED_OUTPUT="$(review_json low | jq -c 'del(.findings[0].suggestion)')"
-  verdict '.risk == "high" and .source == "error"'
-}
+# 判定の組み立て (claude-review verdict) は Go のテスト (internal/claudereview, cmd/claude-review) が見る。
 
 # 費用・ターン数・時間・モデルのキーがあり、値が全て null (キーが無いだけの JSON を通さない)
 readonly USAGE_NULL='(["cost_usd", "num_turns", "duration_ms", "model"] - keys) == []
   and [.cost_usd, .num_turns, .duration_ms, .model] == [null, null, null, null]'
-
-# claude-code-action の execution_file (SDK のメッセージの配列) を作る
-write_execution_file() {
-  jq -n '[{type: "system", subtype: "init", model: "claude-test-model"},
-          {type: "assistant", message: {content: []}},
-          {type: "result", subtype: "success", total_cost_usd: 0.1234, num_turns: 7, duration_ms: 45678}]' \
-    > "$TEST_TMPDIR/execution.json"
-  export EXECUTION_FILE="$TEST_TMPDIR/execution.json"
-}
-
-@test "verdict: execution_file の result と init から、費用・ターン数・時間・モデルを取る" {
-  write_execution_file
-  export STRUCTURED_OUTPUT="$(review_json low)"
-  verdict '.cost_usd == 0.1234 and .num_turns == 7 and .duration_ms == 45678 and .model == "claude-test-model"'
-}
-
-@test "verdict: Claude の step が失敗しても、execution_file があれば費用を取る" {
-  write_execution_file
-  export CLAUDE_OUTCOME='failure'
-  verdict '.source == "error" and .cost_usd == 0.1234 and .num_turns == 7'
-}
-
-@test "verdict: execution_file が無ければ、費用・ターン数・時間・モデルは null" {
-  export SKIP_REASON='no token' CLAUDE_OUTCOME='skipped'
-  verdict "$USAGE_NULL"
-}
-
-@test "verdict: execution_file が JSON として読めなくても、費用を null にして判定を出す" {
-  printf '[{"type":' > "$TEST_TMPDIR/execution.json"
-  export EXECUTION_FILE="$TEST_TMPDIR/execution.json" STRUCTURED_OUTPUT="$(review_json low)"
-  verdict ".risk == \"low\" and $USAGE_NULL"
-}
-
-@test "verdict: 指摘に数値が混ざっても異常終了せず high" {
-  export STRUCTURED_OUTPUT="$(review_json low | jq -c '.findings = [1]')"
-  verdict '.risk == "high" and .source == "error"'
-}
 
 # ---- post.sh ----
 
@@ -1425,17 +1286,9 @@ readonly BOT_REVIEW='github-actions[bot]=<!-- claude-review -->x'
   done
 }
 
-@test "verdict: 上限で止めたら high、source は limit" {
-  LIMIT_REASON='上限に達した' CLAUDE_OUTCOME=skipped STRUCTURED_OUTPUT_FILE=/dev/null run "$REVIEW_DIR/verdict.sh"
-
-  [ "$status" -eq 0 ]
-  jq -e '.risk == "high" and .source == "limit" and .risk_reason == "上限に達した" and .claude_risk == null
-    and .findings == []' <<< "$output"
-}
-
 limit_verdict() {
   LIMIT_REASON='レビューの回数が上限 (3 回) に達しているので、Claude を呼ばなかった' CLAUDE_OUTCOME=skipped \
-    STRUCTURED_OUTPUT_FILE=/dev/null "$REVIEW_DIR/verdict.sh"
+    STRUCTURED_OUTPUT_FILE=/dev/null "$CLAUDE_REVIEW_BIN" verdict
 }
 
 @test "post: 上限の判定では、数に入らない知らせを書き、risk: high にして risk: low と起点のラベルを外す" {

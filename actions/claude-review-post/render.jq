@@ -129,7 +129,7 @@ def clipped:
    findings: ($findings | map(.path |= redact | .problem |= redact | .suggestion |= redact)),
    paths: (.paths | map(redact)), run: $run, review_error: (.review_error | redact), omitted_findings: 0,
    truncated: false, round: $round, max_rounds: $max_rounds, agent_instruction: agent_instruction($findings),
-   # 費用は verdict.sh が execution_file から取る。前のバージョンの verdict と error の verdict には無い
+   # 費用は claude-review verdict が execution_file から取る。前のバージョンの verdict と error の verdict には無い
    cost_usd: ((.cost_usd | numbers) // null), num_turns: ((.num_turns | numbers) // null),
    duration_ms: ((.duration_ms | numbers) // null), model: ((.model | strings | redact) // null)} as $data
 # 上限を超えるなら、表と Suggestions の行を減らす。それでも超えるなら、隠しブロックの指摘を重さの低い側から落とし、

@@ -209,8 +209,9 @@ func TestSelfPaths(t *testing.T) {
 	want := []string{
 		".github/workflows/claude-review.yaml", ".github/workflows/claude-review.yml",
 		"actions/claude-review-post/action.yml", "actions/claude-review-post/post.sh", "actions/claude-review-post/render.jq",
-		"actions/claude-review/action.yml", "actions/claude-review/high-risk-paths.txt", "actions/claude-review/prompt.md",
-		"actions/claude-review/schema.json", "actions/claude-review/self-paths.txt", "actions/claude-review/verdict.sh",
+		"actions/claude-review/action.yml", "actions/claude-review/high-risk-paths.txt", "actions/claude-review/prepare.sh",
+		"actions/claude-review/prompt.md",
+		"actions/claude-review/schema.json", "actions/claude-review/self-paths.txt",
 	}
 	others := []string{
 		".github/workflows/ci.yaml", ".github/workflows/claude-review-eval.yaml", "actions/claude-review/README.md",
