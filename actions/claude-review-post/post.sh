@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verdict.sh の判定を、PR のレビューのコメント (event は COMMENT) と head SHA の commit status に書く。
+# claude-review verdict (cmd/claude-review) の判定を、PR のレビューのコメント (event は COMMENT) と head SHA の commit status に書く。
 # 続けて、リスクのラベル (risk: low / risk: high) を付けて反対側を外し、起点のラベル (TRIGGER_LABEL) を外し、
 # claude-review が前に書いたレビューを OUTDATED で隠す。ラベルを付け直せば、同じ PR をもう一度レビューできる。
 # 上限で Claude を呼ばなかった判定 (source が limit) では、レビューの代わりに短い知らせ (limit.jq) を書き、
@@ -7,7 +7,7 @@
 # approve も request changes もしない。status の context は claude-review で、必須の check にはしない。
 #
 # 入力 (env): REPO (owner/name), PR_NUMBER, HEAD_SHA, RUN_URL, WORK_DIR (絶対パス), TRIGGER_LABEL,
-#             VERDICT_FILE (verdict.sh の出力を書いたファイル。中身が空なら error の high),
+#             VERDICT_FILE (claude-review verdict の出力を書いたファイル。中身が空なら error の high),
 #             MAX_ROUNDS (レビューの回数の上限。既定 3)。verdict をファイルで受ける理由は action.yml
 set -euo pipefail
 

@@ -9,7 +9,7 @@
 # 出力 (GITHUB_OUTPUT): call-claude (true / false), skip-reason, forced-paths, high-risk-paths, prompt, schema
 #
 # high-risk-paths は当たった高リスクパスで、一覧を prompt に渡して変更の内容を Claude に判定させる。
-# forced-paths はそのうちの自己変更パス (self-paths.txt)。触れても Claude のレビューは呼ぶ (high に固定するのは verdict.sh)。
+# forced-paths はそのうちの自己変更パス (self-paths.txt)。触れても Claude のレビューは呼ぶ (high に固定するのは claude-review verdict)。
 # Claude を呼べない理由は skip-reason に書き、exit 0 で終える。
 set -euo pipefail
 

@@ -128,7 +128,7 @@ jobs:
 
 ### 判定のコマンド
 
-高リスクパスの照合は Go のコマンド (`cmd/claude-review`) が行う。action は実行時にビルドせず、
+高リスクパスの照合と、レビューとリスクをまとめた判定 (`verdict`) の組み立ては、Go のコマンド (`cmd/claude-review`) が行う。action は実行時にビルドせず、
 [binary.txt](binary.txt) が固定した版のバイナリを gh-manage の Release から取り、sha256 を確かめてから使う ([fetch-bin.sh](fetch-bin.sh))。
 取れないか sha256 が合わなければ step が落ち、判定は `high` (`source: error`) になる。取る step には token を渡さない。
 対応する runner は Linux の x86_64 と arm64。

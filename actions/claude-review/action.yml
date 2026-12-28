@@ -55,9 +55,9 @@ runs:
       run: '"$GITHUB_ACTION_PATH/rounds.sh"'
 
     # 判定のコマンド (cmd/claude-review) は、binary.txt が固定した版のバイナリを Release から取り、sha256 を確かめて使う。
-    # 取れないか sha256 が合わなければ step が落ち、呼び出し側の job が high の error を後段へ渡す。この step には token を渡さない
+    # 取れないか sha256 が合わなければ step が落ち、呼び出し側の job が high の error を後段へ渡す。この step には token を渡さない。
+    # verdict の step は上限で止めたときも動くので、rounds の結果にかかわらず取る
     - id: bin
-      if: steps.rounds.outputs.proceed == 'true'
       shell: bash
       env:
         WORK_DIR: ${{ runner.temp }}/claude-review
@@ -78,7 +78,7 @@ runs:
         REVIEW_INSTRUCTIONS: ${{ inputs.review-instructions }}
       run: '"$GITHUB_ACTION_PATH/prepare.sh"'
 
-    # 失敗しても止めず、verdict.sh が high にする。composite の step は timeout-minutes を持てないので、
+    # 失敗しても止めず、verdict の step (claude-review verdict) が high にする。composite の step は timeout-minutes を持てないので、
     # 止まったときは呼び出し側の job の timeout-minutes で切る
     - id: claude
       if: steps.prepare.outputs.call-claude == 'true'
@@ -121,8 +121,9 @@ runs:
         CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
         STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
         EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
       run: |
-        verdict=$("$GITHUB_ACTION_PATH/verdict.sh")
+        verdict=$("$CLAUDE_REVIEW_BIN" verdict)
         {
           printf 'verdict=%s\n' "$verdict"
           printf 'risk=%s\n' "$(printf '%s' "$verdict" | jq -r .risk)"
