@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.7](https://github.com/usadamasa/gh-manage/compare/v2026.1228.6...v2026.1228.7) - 2026-12-28
+
+### Features
+- feat: agents-daemon の自動マージのスイッチを settings で宣言する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/225
+
 ## [v2026.1228.6](https://github.com/usadamasa/gh-manage/compare/v2026.1228.5...v2026.1228.6) - 2026-12-28
 
 ### Dependencies
