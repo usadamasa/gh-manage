@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.10](https://github.com/usadamasa/gh-manage/compare/v2026.1228.9...v2026.1228.10) - 2026-12-28
+
+### Dependencies
+- chore(deps): go.yaml.in/yaml を v3 から v4 へ上げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/231
+
 ## [v2026.1228.9](https://github.com/usadamasa/gh-manage/compare/v2026.1228.8...v2026.1228.9) - 2026-12-28
 
 ### Dependencies
