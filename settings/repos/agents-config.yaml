@@ -12,6 +12,9 @@ secrets:
   # claude-review の認証。private では pull_request_target が既定で動くので actions_policies は要らない
   CLAUDE_CODE_OAUTH_TOKEN:
     from_env: CLAUDE_CODE_OAUTH_TOKEN
+variables:
+  # 自動マージのスイッチ (actions/auto-merge-low/README.md)。dry-run では結果を書き出すだけになる
+  AUTO_MERGE_LOW: dry-run
 labels:
   claude-review:
     color: "0e8a16"
@@ -22,6 +25,12 @@ labels:
   "risk: high":
     color: "d93f0b"
     description: "人のレビューが要る"
+  hold:
+    color: "fbca04"
+    description: "自動マージを止める。外すと再び対象になる"
+  auto-merged:
+    color: "bfd4f2"
+    description: "人の指示なしにマージされた"
   # gh-aw の workflow が付ける
   report:
     color: "ededed"
