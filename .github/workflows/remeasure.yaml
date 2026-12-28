@@ -1,0 +1,109 @@
+name: remeasure
+
+# 計測用。この PR はマージしない。actions/claude-review/prompt.md を変えた案で、過去の PR の差分を判定し直す。
+# 結果は job のログの REMEASURE の行に出す。PR へは何も書かない
+"on":
+  pull_request:
+    types:
+      - opened
+      - synchronize
+
+permissions: {}
+
+jobs:
+  target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        target:
+          - name: marketplace138
+            base: 00d9bac67f66676f5d025bc517f4c03d4a540447
+            head: d175fd26d33a58be601363c23f5dfd2ea1ed7862
+        run: [1]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/gh-manage
+          ref: claude/project-thread-hpvg6i
+          path: remeasure-tools
+          sparse-checkout: |
+            actions/claude-review
+            scripts/claude-review-eval
+          persist-credentials: false
+      - shell: bash
+        run: mv remeasure-tools "$RUNNER_TEMP/eval-tools"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/agents-marketplace
+          ref: ${{ matrix.target.base }}
+          persist-credentials: false
+      - shell: bash
+        env:
+          BASE: ${{ matrix.target.base }}
+          HEAD: ${{ matrix.target.head }}
+          HIGH_RISK_PATHS: |
+            ^\.claude-plugin/
+            ^plugins/[^/]+/hooks/
+            ^plugins/[^/]+/scripts/
+            ^plugins/harness/cmd/guard-
+            ^plugins/harness/internal/
+            ^plugins/harness/schemas/
+            ^scripts/
+          REVIEW_INSTRUCTIONS: |
+            このリポジトリは Claude Code の plugin marketplace (skill・hook・Go の CLI を配る)。
+            `plugin.json` の `version` 以外 (hook、MCP server、コマンドの宣言など) が変わるなら high にする。
+        run: |
+          mkdir -p "$RUNNER_TEMP/case"
+          jq -n --arg base "$BASE" --arg head "$HEAD" --arg paths "$HIGH_RISK_PATHS" --arg instructions "$REVIEW_INSTRUCTIONS" \
+            '{repo: "usadamasa/agents-marketplace", base_sha: $base, head_sha: $head, high_risk_paths: $paths, review_instructions: $instructions}' \
+            > "$RUNNER_TEMP/case/case.json"
+          printf '.risk // "none"\n' > "$RUNNER_TEMP/case/classify.jq"
+      - id: prepare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CASE_DIR: ${{ runner.temp }}/case
+          ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
+          PROMPT_FILE: ${{ runner.temp }}/eval-tools/actions/claude-review/prompt.md
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
+      - id: claude
+        if: steps.prepare.outputs.call-claude == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          settings: >-
+            {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+            "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+          claude_args: >-
+            --permission-mode default
+            --max-turns 30
+            --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: |
+          mkdir -p "$WORK_DIR"
+          jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+          ${{ toJSON(steps.claude.outputs.structured_output) }}
+          CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+      - shell: bash
+        env:
+          NAME: ${{ matrix.target.name }}
+          RUN: ${{ matrix.run }}
+          CLASSIFY: ${{ runner.temp }}/case/classify.jq
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          result=$("$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/collect.sh")
+          printf 'REMEASURE %s %s\n' "$NAME" "$result"
