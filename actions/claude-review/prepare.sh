@@ -3,6 +3,7 @@
 # 差分は event の SHA に固定して取る (レビューと status を同じ head SHA に結びつける)。
 #
 # 入力 (env): REPO, BASE_SHA, HEAD_SHA, HAS_CLAUDE_TOKEN (true / false), WORK_DIR (絶対パス), GITHUB_OUTPUT
+#             CLAUDE_REVIEW_BIN (fetch-bin.sh が置いた claude-review のバイナリ。高リスクパスの照合に使う)
 #             MAX_FILES (既定 300。compare API が返す files の上限), MAX_DIFF_BYTES (既定 110000)
 #             EXTRA_HIGH_RISK_PATHS (high-risk-paths.txt に足すパターン。改行区切り), REVIEW_INSTRUCTIONS (prompt に足す指示)
 # 出力 (GITHUB_OUTPUT): call-claude (true / false), skip-reason, forced-paths, high-risk-paths, prompt, schema
@@ -13,6 +14,7 @@
 set -euo pipefail
 
 : "${REPO:?}" "${BASE_SHA:?}" "${HEAD_SHA:?}" "${HAS_CLAUDE_TOKEN:?}" "${WORK_DIR:?}" "${GITHUB_OUTPUT:?}"
+: "${CLAUDE_REVIEW_BIN:?}"
 readonly MAX_FILES=${MAX_FILES:-300}
 readonly MAX_DIFF_BYTES=${MAX_DIFF_BYTES:-110000}
 # claude-code-action は全ての input を JSON にした環境変数 (ALL_INPUTS) も作る。Linux は環境変数 1 つを 128 KiB (131072 bytes)
@@ -65,13 +67,13 @@ if ! jq -e '.files | type == "array"' "$WORK_DIR/compare.json" > /dev/null; then
 fi
 
 jq -r '.files[] | .filename, (.previous_filename // empty)' "$WORK_DIR/compare.json" > "$WORK_DIR/files.txt"
-# 共通の高リスクパスに、自己変更パスと、呼び出し側のリポジトリ固有のパターンを足して照合する。パターンの誤りは match-paths.sh が
-# exit 2 で止め、set -e でこの script も止まる (照合を飛ばして low 側へ通さない)
+# 共通の高リスクパスに、自己変更パスと、呼び出し側のリポジトリ固有のパターンを足して照合する。パターンの誤りは claude-review match-paths が
+# exit 非 0 で止め、set -e でこの script も止まる (照合を飛ばして low 側へ通さない)
 cat "$SCRIPT_DIR/high-risk-paths.txt" "$SCRIPT_DIR/self-paths.txt" > "$WORK_DIR/high-risk-paths.txt"
 printf '\n%s\n' "$EXTRA_HIGH_RISK_PATHS" >> "$WORK_DIR/high-risk-paths.txt"
-high_risk_paths=$("$SCRIPT_DIR/match-paths.sh" "$WORK_DIR/high-risk-paths.txt" < "$WORK_DIR/files.txt")
+high_risk_paths=$("$CLAUDE_REVIEW_BIN" match-paths "$WORK_DIR/high-risk-paths.txt" < "$WORK_DIR/files.txt")
 readonly high_risk_paths
-forced_paths=$("$SCRIPT_DIR/match-paths.sh" "$SCRIPT_DIR/self-paths.txt" < "$WORK_DIR/files.txt")
+forced_paths=$("$CLAUDE_REVIEW_BIN" match-paths "$SCRIPT_DIR/self-paths.txt" < "$WORK_DIR/files.txt")
 readonly forced_paths
 
 file_count=$(jq '.files | length' "$WORK_DIR/compare.json")

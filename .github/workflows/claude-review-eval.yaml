@@ -102,10 +102,18 @@ jobs:
           mv claude-review-eval-tools "$RUNNER_TEMP/eval-tools"
           mv claude-review-eval-arm "$RUNNER_TEMP/eval-arm"
 
+      # 本番の action と同じく、固定した版の claude-review のバイナリを取る。token は渡さない
+      - id: bin
+        shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/actions/claude-review/fetch-bin.sh"'
+
       - id: prepare
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
           CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ inputs.case }}
           ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
           PROMPT_FILE: ${{ runner.temp }}/eval-arm/actions/claude-review/prompt.md

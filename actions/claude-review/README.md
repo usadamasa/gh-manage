@@ -106,7 +106,7 @@ jobs:
 | --- | --- |
 | `claude-code-oauth-token` | claude-code-action の OAuth トークン。空なら Claude を呼ばず `high` |
 | `github-token` | compare API、前のレビューの読み取り、claude-code-action に渡す読み取りの token。既定は `github.token` |
-| `high-risk-paths` | 高リスクパスに足す、リポジトリ固有のパターン (改行区切りの `grep -Ei` の正規表現)。当たっただけでは `high` にならない。必ず `high` にしたい変更は `review-instructions` に書く。壊れた正規表現は step を失敗させる |
+| `high-risk-paths` | 高リスクパスに足す、リポジトリ固有のパターン (改行区切りの正規表現。Go の regexp の文法で、大文字小文字を区別しない)。当たっただけでは `high` にならない。必ず `high` にしたい変更は `review-instructions` に書く。壊れた正規表現は step を失敗させる |
 | `review-instructions` | prompt の差分の前に足す、リポジトリ固有の指示 |
 | `max-rounds` | 1 つの PR でのレビューの回数の上限。既定は `3`。変えるときは `claude-review-post` にも同じ値を渡す |
 
@@ -125,6 +125,16 @@ jobs:
 | `trigger-label` | レビューの起点のラベル。既定は `claude-review` |
 | `max-rounds` | 1 つの PR でのレビューの回数の上限。既定は `3`。上限に達したら、エージェントへの指示がラベルの付け直しを止める。`claude-review` と同じ値にする |
 | `github-token` | `issues: write`、`pull-requests: write`、`statuses: write` を持つ token。既定は `github.token` |
+
+### 判定のコマンド
+
+高リスクパスの照合は Go のコマンド (`cmd/claude-review`) が行う。action は実行時にビルドせず、
+[binary.txt](binary.txt) が固定した版のバイナリを gh-manage の Release から取り、sha256 を確かめてから使う ([fetch-bin.sh](fetch-bin.sh))。
+取れないか sha256 が合わなければ step が落ち、判定は `high` (`source: error`) になる。取る step には token を渡さない。
+対応する runner は Linux の x86_64 と arm64。
+
+action が使うのは固定した版のバイナリで、同じ commit の `cmd/claude-review` ではない。Go の判定を変えたら、
+その変更が入った Release が出た後に `scripts/pin-claude-review.sh <タグ>` で binary.txt を上げる PR を出す。
 
 ### 参照の固定
 
