@@ -18,13 +18,50 @@ jobs:
   tagpr:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tagpr.outputs.tag }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - uses: $/actions/tagpr
+      - id: tagpr
+        uses: $/actions/tagpr
         with:
           client-id: ${{ vars.TAGPR_CLIENT_ID }}
           private-key: ${{ secrets.TAGPR_PRIVATE_KEY }}
           auto-merge: true
+
+  # tagpr はタグを打ち、Release を draft で作る (.tagpr の release = draft)。
+  # Release は公開すると書き換えられない設定なので、claude-review のバイナリと checksum を draft に載せてから公開する。
+  # 途中で落ちると draft が残る。この job をやり直せば、同じタグの draft に載せ直して公開する
+  release-assets:
+    needs:
+      - tagpr
+    if: needs.tagpr.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.tagpr.outputs.tag }}
+          persist-credentials: false
+
+      # Go は go.mod の go 行の版を、runner の Go が取ってくる。token は渡さない
+      - name: Build claude-review
+        env:
+          GOTOOLCHAIN: auto
+        run: scripts/build-claude-review.sh "$RUNNER_TEMP/dist"
+
+      - name: Upload the assets and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tagpr.outputs.tag }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$RUNNER_TEMP/dist/claude-review-linux-amd64" \
+            "$RUNNER_TEMP/dist/claude-review-linux-arm64" \
+            "$RUNNER_TEMP/dist/claude-review-checksums.txt"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

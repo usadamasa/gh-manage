@@ -92,6 +92,10 @@ jobs:
       - name: Run script tests
         run: task test:scripts
 
+      # release のときだけ動く script が壊れると Release が draft のまま残るので、PR でも動かす
+      - name: Build release assets
+        run: scripts/build-claude-review.sh "$RUNNER_TEMP/dist"
+
       - name: Upload coverage
         uses: actions/upload-artifact@v7.0.2
         with:
