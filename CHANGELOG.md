@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1228.0](https://github.com/usadamasa/gh-manage/compare/v2026.1227.9...v2026.1228.0) - 2026-12-28
+
+- nix: Go の差し替えを他のリポジトリからも使える flake に切り出す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/214
+
 ## [v2026.1227.9](https://github.com/usadamasa/gh-manage/compare/v2026.1227.8...v2026.1227.9) - 2026-12-27
 
 - build(deps): Bump actions/create-github-app-token from 3.4.0 to 3.5.0 in /actions/tagpr by @dependabot[bot] in https://github.com/usadamasa/gh-manage/pull/210
