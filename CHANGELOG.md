@@ -1,5 +1,14 @@
 # Changelog
 
+## [v2026.1228.16](https://github.com/usadamasa/gh-manage/compare/v2026.1228.15...v2026.1228.16) - 2026-12-28
+
+### Features
+- feat: release に claude-review のバイナリと checksum を載せる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/246
+### Refactoring
+- feat: claude-review の高リスクパスの照合を Go で足す (action はまだ使わない) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/245
+### Other
+- test: 128 KiB の verdict のテストが 20 秒かかるのを直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/244
+
 ## [v2026.1228.15](https://github.com/usadamasa/gh-manage/compare/v2026.1228.14...v2026.1228.15) - 2026-12-28
 
 ### Documentation
