@@ -35,9 +35,18 @@ runs:
         jq -r . > "$WORK_DIR/verdict.txt" <<'CLAUDE_REVIEW_VERDICT_JSON'
         ${{ toJSON(inputs.verdict) }}
         CLAUDE_REVIEW_VERDICT_JSON
+    # 本文を作るコマンド (cmd/claude-review) を、claude-review と同じ固定した版で取る。取り方は actions/claude-review/fetch-bin.sh。
+    # この step には token を渡さない。取れなくても次の step へ進み、post.sh が決まった文の error の high を書いて失敗で終える
+    - id: bin
+      shell: bash
+      continue-on-error: true
+      env:
+        WORK_DIR: ${{ runner.temp }}/claude-review
+      run: '"$GITHUB_ACTION_PATH/../claude-review/fetch-bin.sh"'
     - shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
         REPO: ${{ github.repository }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
