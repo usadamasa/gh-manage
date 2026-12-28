@@ -3,6 +3,7 @@ package reconcile
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -62,6 +63,11 @@ func TestYAMLLines(t *testing.T) {
 			"map のキーは並べ替えて 2 桁で字下げする",
 			map[string]any{"type": "pull_request", "parameters": map[string]any{"count": 1}},
 			[]string{"parameters:", "  count: 1", "type: pull_request"},
+		},
+		{
+			"80 桁を超える値を折り返さない",
+			map[string]any{"description": strings.Repeat("word ", 20) + "end"},
+			[]string{"description: " + strings.Repeat("word ", 20) + "end"},
 		},
 	}
 	for _, tt := range tests {

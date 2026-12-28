@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // overlayHeader points editors at settings/schema.json. snapshot は overlay を丸ごと書き直すので毎回付ける。

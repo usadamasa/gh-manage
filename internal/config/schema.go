@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"regexp"
@@ -9,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Settings is the desired state of one repository: base.yaml merged with repos/<name>.yaml.
@@ -493,17 +492,13 @@ func (r Ruleset) validate(path string) []error {
 }
 
 // Encode encodes v (Settings or a map of them) as YAML with 2-space indentation.
+// 行は折り返さない。yaml v4 の NewEncoder は 80 桁で折り返すので、幅を明示する。
 func Encode(v any) ([]byte, error) {
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(v); err != nil {
+	out, err := yaml.Dump(v, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
+	if err != nil {
 		return nil, fmt.Errorf("encode settings: %w", err)
 	}
-	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("encode settings: %w", err)
-	}
-	return buf.Bytes(), nil
+	return out, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

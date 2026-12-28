@@ -32,7 +32,7 @@ vendors:
   cobra:
     in: github.com/spf13/cobra
   yaml:
-    in: go.yaml.in/yaml/v3
+    in: go.yaml.in/yaml/v4
   gogithub:
     in: github.com/google/go-github/v93/github
   gogh:

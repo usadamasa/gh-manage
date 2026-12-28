@@ -366,6 +366,19 @@ security:
 	}
 }
 
+// TestEncode_LongLine checks that a value longer than 80 columns stays on one line.
+// 折り返すと snapshot が書くファイルと render の出力が、値を変えていないのに変わる。
+func TestEncode_LongLine(t *testing.T) {
+	long := strings.Repeat("word ", 20) + "end"
+	got, err := Encode(map[string]string{"description": long})
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	if want := "description: " + long + "\n"; string(got) != want {
+		t.Errorf("Encode() =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestEncode(t *testing.T) {
 	got, err := Encode(baseSettings())
 	if err != nil {
