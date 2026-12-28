@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.15](https://github.com/usadamasa/gh-manage/compare/v2026.1228.14...v2026.1228.15) - 2026-12-28
+
+### Documentation
+- docs: auto-merge-low に入れていない対策を書く by @usadamasa in https://github.com/usadamasa/gh-manage/pull/242
+
 ## [v2026.1228.14](https://github.com/usadamasa/gh-manage/compare/v2026.1228.13...v2026.1228.14) - 2026-12-28
 
 ### Features
