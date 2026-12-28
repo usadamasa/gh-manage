@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.3](https://github.com/usadamasa/gh-manage/compare/v2026.1228.2...v2026.1228.3) - 2026-12-28
+
+### Features
+- リリースノートを PR の種類で分け、依存更新のラベルの宣言を足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/219
+
 ## [v2026.1228.2](https://github.com/usadamasa/gh-manage/compare/v2026.1228.1...v2026.1228.2) - 2026-12-28
 
 - feat: claude-review が 110,000 bytes までの差分を Claude に読ませる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/217
