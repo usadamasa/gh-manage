@@ -20,6 +20,15 @@
 見た目が変わる `low` の PR には、この action が `hold` を付ける。画面を見て確かめた後に外すと、マージの対象になる。
 外した後に push すると、次の判定の後にまた付く。
 
+## 入れていない対策
+
+判定する Claude が読める範囲と、渡す secret は [claude-review](../claude-review/README.md) が持つ。
+秘密の持ち出しへの次の対策は入れていない ([workspace#104](https://github.com/usadamasa/workspace/issues/104))。
+
+- allow の列挙で読める範囲を絞る: allow は許す側の規則で、範囲を狭めない
+- secret の無い環境で Claude を動かす: 判定の job に渡る secret は Claude 自身の OAuth トークンだけで、実行に要る
+- 乱数のような文字列を含む出力を捨てる: 短く分割した出力は通り、token の形を伏せる処理に足す効き目が小さい
+
 ## 止め方
 
 | 止めたいもの | 操作 |
