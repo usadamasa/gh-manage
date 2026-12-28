@@ -15,8 +15,7 @@ actions_policies:
         parameters:
           allowed_events:
             - pull_request_target
-  # low の PR の自動マージ (actions/auto-merge-low/README.md)。スイッチの変数 AUTO_MERGE_LOW はここに書かない。
-  # 書くと apply のたびに値が戻り、止めたものが動き出しうる
+  # low の PR の自動マージ (actions/auto-merge-low/README.md)
   auto-merge-low-events:
     enforcement: active
     conditions:
@@ -30,6 +29,10 @@ actions_policies:
           allowed_events:
             - pull_request_target
             - workflow_run
+variables:
+  # 自動マージのスイッチ。on でマージし、dry-run では結果を書き出すだけになる。ほかの値では止まる。
+  # GitHub の画面で変えた値は次の apply で戻るので、ここで変える。急ぐときの止め方は actions/auto-merge-low/README.md
+  AUTO_MERGE_LOW: dry-run
 secrets:
   CLAUDE_CODE_OAUTH_TOKEN:
     from_env: CLAUDE_CODE_OAUTH_TOKEN

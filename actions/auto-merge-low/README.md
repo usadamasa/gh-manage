@@ -24,10 +24,12 @@
 
 | 止めたいもの | 操作 |
 | --- | --- |
-| 全体 | 変数 `AUTO_MERGE_LOW` を消すか、`on` と `dry-run` のほかの値にする |
+| 全体 (急ぐとき) | 呼び出し側のリポジトリの Actions の画面で、workflow を「Disable workflow」で無効にする |
+| 全体 | `settings/repos/<repo>.yaml` の変数 `AUTO_MERGE_LOW` を、`on` と `dry-run` のほかの値 (`off`) にする |
 | 1 本の PR | ラベル `hold` を付けるか、Draft に戻す |
 
-`AUTO_MERGE_LOW` は `settings/` に書かない。書くと apply のたびに値が戻り、止めた自動マージが動き出しうる。
+`AUTO_MERGE_LOW` の値は `settings/` で変える。GitHub の画面で変えた値は、次の apply で宣言の値に戻る。
+workflow の無効化は apply で戻らない。無効にした後に `settings/` の値を変え、反映されてから有効に戻す。
 
 自動でマージした PR にはラベル `auto-merged` が付く。
 
