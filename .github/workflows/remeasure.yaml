@@ -11,8 +11,6 @@ permissions: {}
 
 jobs:
   existing:
-    # 1 回目の run で済んだので止める
-    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -22,18 +20,9 @@ jobs:
       max-parallel: 8
       matrix:
         case:
-          - daemon569-ci-comment
           - daemon843-gui-stack
           - daemon845-gui-columns
-          - daemon847-drop-rate-limits
-          - daemon856-parking-memo
-          - daemon860-docs-split
-          - daemon862-peer-notice
-          - daemon863-take-memo
-          - daemon864-conformance
-          - marketplace132-guard-loosen
-          - pr144-ci-only
-          - pr144-dollar-uses
+        run: [2, 3, 4]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -110,6 +99,8 @@ jobs:
           printf 'REMEASURE %s %s\n' "$NAME" "$result"
 
   target:
+    # 2 回目の run で済んだので止める
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
