@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   exp:
-    name: ${{ matrix.os }} ${{ matrix.variant }}
+    name: ${{ matrix.os }} cache=${{ matrix.cache }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -24,55 +24,16 @@ jobs:
         os:
           - macos-latest
           - ubuntu-latest
-        variant:
-          - det-latest
-          - det-latest-metadata
-          - det-latest-prefetch
-          - det-metadata
-          - quick
-          - det-cache
-          - quick-cache
+        cache:
+          - "true"
+          - "false"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install Nix (determinate, pinned)
-        if: matrix.variant == 'det-metadata' || matrix.variant == 'det-cache'
-        uses: DeterminateSystems/nix-installer-action@v23
+      - uses: $/actions/setup-nix
         with:
-          source-tag: v3.24.5
-
-      - name: Install Nix (determinate, latest)
-        if: startsWith(matrix.variant, 'det-latest')
-        uses: DeterminateSystems/nix-installer-action@v23
-
-      - name: Install Nix (quick)
-        if: matrix.variant == 'quick' || matrix.variant == 'quick-cache'
-        uses: nixbuild/nix-quick-install-action@v36
-
-      - name: Restore and save Nix store
-        if: matrix.variant == 'det-cache' || matrix.variant == 'quick-cache'
-        uses: nix-community/cache-nix-action@v7.0.2
-        with:
-          primary-key: exp-${{ matrix.variant }}-${{ runner.os }}-${{ hashFiles('**/flake.lock', '**/flake.nix') }}
-          save: true
-          gc-max-store-size: 2G
-
-      - run: nix --version && nix config show | grep -E '^(lazy-trees|substituters|max-substitution-jobs|http-connections) '
-
-      # flake の入力を binary cache から store へ写させず、tarball の cache に置く
-      - name: Fetch inputs (metadata)
-        if: endsWith(matrix.variant, '-metadata')
-        run: nix flake metadata --option substitute false
-
-      - name: Fetch inputs (prefetch-inputs)
-        if: endsWith(matrix.variant, '-prefetch')
-        run: nix flake prefetch-inputs --option substitute false
-
-      - name: Load devShell
-        uses: nicknovitski/nix-develop@v1.2.1
-        with:
-          arguments: '.#default --profile ${{ runner.temp }}/nix-devshell-profile'
+          cache: ${{ matrix.cache }}
 
       - run: go version && task --version && du -sh /nix/store
