@@ -1,0 +1,81 @@
+name: Exp setup-nix
+
+# issue 106 の計測用。結果を取ったら消す
+"on":
+  pull_request:
+    paths:
+      - .github/workflows/exp-setup-nix.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  exp:
+    name: ${{ matrix.os }} ${{ matrix.variant }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - ubuntu-latest
+        variant:
+          - det
+          - det-lazy
+          - det-latest
+          - cachix
+          - quick
+          - det-cache
+          - quick-cache
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix (determinate, pinned)
+        if: matrix.variant == 'det' || matrix.variant == 'det-cache'
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          source-tag: v3.24.5
+
+      - name: Install Nix (determinate, pinned, lazy-trees)
+        if: matrix.variant == 'det-lazy'
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          source-tag: v3.24.5
+          extra-conf: |
+            lazy-trees = true
+
+      - name: Install Nix (determinate, latest)
+        if: matrix.variant == 'det-latest'
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Install Nix (cachix)
+        if: matrix.variant == 'cachix'
+        uses: cachix/install-nix-action@v32.1.1
+
+      - name: Install Nix (quick)
+        if: matrix.variant == 'quick' || matrix.variant == 'quick-cache'
+        uses: nixbuild/nix-quick-install-action@v36
+
+      - name: Restore and save Nix store
+        if: matrix.variant == 'det-cache' || matrix.variant == 'quick-cache'
+        uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: exp-${{ matrix.variant }}-${{ runner.os }}-${{ hashFiles('**/flake.lock', '**/flake.nix') }}
+          save: true
+          gc-max-store-size: 2G
+
+      - run: nix --version && nix config show | grep -E '^(lazy-trees|substituters|max-substitution-jobs|http-connections) '
+
+      - name: Load devShell
+        uses: nicknovitski/nix-develop@v1.2.1
+        with:
+          arguments: '.#default --profile ${{ runner.temp }}/nix-devshell-profile'
+
+      - run: go version && task --version && du -sh /nix/store
