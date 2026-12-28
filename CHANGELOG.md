@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.12](https://github.com/usadamasa/gh-manage/compare/v2026.1228.11...v2026.1228.12) - 2026-12-28
+
+### Features
+- ci: main への push でも CI を動かす by @usadamasa in https://github.com/usadamasa/gh-manage/pull/236
+
 ## [v2026.1228.11](https://github.com/usadamasa/gh-manage/compare/v2026.1228.10...v2026.1228.11) - 2026-12-28
 
 ### Features
