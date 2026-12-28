@@ -7,6 +7,7 @@
 | [auto-merge-low](auto-merge-low/README.md) | claude-review が low と判定し、CI が通った PR をマージする |
 | [claude-review](claude-review/README.md) | PR の差分を Claude にレビューさせ、リスク (low / high) を決める |
 | [claude-review-post](claude-review-post/README.md) | claude-review の結果を PR のコメント・commit status・ラベルに書く |
+| [release-go-binaries](release-go-binaries/README.md) | Go のバイナリを作り、checksum と一緒に draft の Release へ載せて公開する |
 | [setup-nix](setup-nix/README.md) | Nix を入れ、devShell を後続の step へ渡す |
 | [tagpr](tagpr/README.md) | GitHub App のトークンを作り、tagpr を動かす |
 | [update-flake-lock](update-flake-lock/README.md) | `nix flake update` で flake.lock を上げ、差分があれば PR を作る・更新する |
