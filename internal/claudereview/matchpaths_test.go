@@ -208,7 +208,7 @@ func TestSelfPaths(t *testing.T) {
 	patterns := loadPatterns(t, "self-paths.txt")
 	want := []string{
 		".github/workflows/claude-review.yaml", ".github/workflows/claude-review.yml",
-		"actions/claude-review-post/action.yml", "actions/claude-review-post/post.sh", "actions/claude-review-post/render.jq",
+		"actions/claude-review-post/action.yml", "actions/claude-review-post/post.sh",
 		"actions/claude-review/action.yml", "actions/claude-review/high-risk-paths.txt", "actions/claude-review/prepare.sh",
 		"actions/claude-review/prompt.md",
 		"actions/claude-review/schema.json", "actions/claude-review/self-paths.txt",
