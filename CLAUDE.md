@@ -9,7 +9,9 @@ gh-manage は、自分 (usadamasa) が保有する GitHub リポジトリの設�
 ```
 .
 ├── cmd/gh-manage/      # エントリポイント (main)
+├── cmd/claude-review/  # 共有の action claude-review の script が呼ぶコマンド (標準ライブラリだけ)
 ├── internal/
+│   ├── claudereview/   # claude-review の判定 (高リスクパスの照合)。標準ライブラリだけを使う
 │   ├── cli/            # cobra のコマンド定義
 │   ├── config/         # settings/ の定義どおりの読み込み (decodeStrict と validate)、base + overlay の合成、snapshot の差分
 │   ├── github/         # GitHub REST API クライアント (go-github)。token の探索は go-gh

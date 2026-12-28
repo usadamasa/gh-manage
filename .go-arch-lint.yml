@@ -10,6 +10,7 @@ excludeFiles:
 #   entry   cmd/*, internal/cli  エントリポイントと cobra のコマンド定義
 #   domain  internal/config      設定の読み込みと base + overlay の合成
 #           internal/reconcile   plan / apply の差分計算
+#           internal/claudereview  共有の action claude-review の判定 (標準ライブラリだけ)
 #   infra   internal/github      GitHub API クライアント (go-github と go-gh はここだけが import する)
 #   shared  internal/version
 components:
@@ -21,6 +22,7 @@ components:
     in:
       - internal/config
       - internal/reconcile
+      - internal/claudereview
   infra:
     in:
       - internal/github
