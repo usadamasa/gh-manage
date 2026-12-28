@@ -32,7 +32,7 @@ actions_policies:
 variables:
   # 自動マージのスイッチ。on でマージし、dry-run では結果を書き出すだけになる。ほかの値では止まる。
   # GitHub の画面で変えた値は次の apply で戻るので、ここで変える。急ぐときの止め方は actions/auto-merge-low/README.md
-  AUTO_MERGE_LOW: dry-run
+  AUTO_MERGE_LOW: "on"
 secrets:
   CLAUDE_CODE_OAUTH_TOKEN:
     from_env: CLAUDE_CODE_OAUTH_TOKEN
