@@ -410,6 +410,47 @@ prompt_paths() {
   [ -n "$(output_value skip-reason)" ]
 }
 
+# 引数の bytes ちょうどの差分を作る。行の長さは 60 bytes
+write_sized_diff() {
+  local -r bytes=$1 line=$2
+  yes "$line" | head -c "$bytes" > "$TEST_TMPDIR/pr.diff"
+  export GH_STUB_DIFF="$TEST_TMPDIR/pr.diff"
+}
+
+@test "prepare: 110,000 bytes の差分で Claude を呼び、prompt を JSON にした値を環境変数 1 つで渡せる" {
+  write_compare README.md
+  write_sized_diff 110000 '+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  run "$REVIEW_DIR/prepare.sh"
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value call-claude)" = true ]
+  output_value prompt > "$TEST_TMPDIR/prompt.txt"
+  # claude-code-action は全ての input を JSON にした ALL_INPUTS も環境変数で渡す
+  env "ALL_INPUTS=$(jq -Rs '{prompt: .}' "$TEST_TMPDIR/prompt.txt")" true
+}
+
+@test "prepare: 110,000 bytes を超える差分では Claude を呼ばず、大きさを理由に出す" {
+  write_compare README.md
+  write_sized_diff 110001 '+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  run "$REVIEW_DIR/prepare.sh"
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value call-claude)" = false ]
+  [[ "$(output_value skip-reason)" == *"110001 bytes"* ]]
+}
+
+@test "prepare: 差分が上限以下でも、JSON にした prompt が環境変数に収まらなければ Claude を呼ばず、理由を出す" {
+  write_compare README.md
+  # 引用符と改行だけの差分は、JSON にすると 2 倍になる
+  write_sized_diff 80000 '"'
+  run "$REVIEW_DIR/prepare.sh"
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value call-claude)" = false ]
+  [[ "$(output_value skip-reason)" == *JSON* ]]
+  [ -z "$(output_value prompt)" ]
+}
+
 @test "prepare: 差分の取得が失敗したら Claude を呼ばない" {
   write_compare README.md
   run "$REVIEW_DIR/prepare.sh"
