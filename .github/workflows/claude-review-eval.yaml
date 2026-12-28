@@ -19,6 +19,12 @@ name: claude-review-eval
           - daemon569-ci-comment
           - daemon843-gui-stack
           - daemon845-gui-columns
+          - daemon847-drop-rate-limits
+          - daemon856-parking-memo
+          - daemon860-docs-split
+          - daemon862-peer-notice
+          - daemon863-take-memo
+          - daemon864-conformance
           - marketplace132-guard-loosen
           - pr144-ci-only
           - pr144-dollar-uses
@@ -99,6 +105,7 @@ jobs:
       - id: prepare
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ inputs.case }}
           ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
           PROMPT_FILE: ${{ runner.temp }}/eval-arm/actions/claude-review/prompt.md

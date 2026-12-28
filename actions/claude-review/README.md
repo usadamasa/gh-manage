@@ -5,7 +5,7 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
 `claude-review-post` が結果を PR のコメント・commit status・ラベルに書く。
 
 - 差分は compare API (`base.sha...head.sha`) から取り、乱数の名前の囲いに入れて prompt に埋める。
-  PR の head は checkout も実行もしない
+  PR の head は checkout も実行もしない。読ませる差分は 110,000 bytes まで (理由は [prepare.sh](prepare.sh))
 - Claude が読めるのは作業ディレクトリ (呼び出し側が checkout した base) だけで、Read・Grep・Glob に限る。
   `.git`・`/proc`・`/tmp`・`$RUNNER_TEMP` は名指しでも塞ぐ
 - リスクは変更の内容で決める。Claude が `low` にするのは、挙動が変わらない変更と、テスト付きの画面表示だけの変更のように
@@ -187,6 +187,7 @@ private のリポジトリでは `pull_request_target` が既定の policy で�
 
 prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`.github/workflows/claude-review-eval.yaml`) で、
 変更した ref の prompt を `evals/claude-review/` の case に回して main と比べる。`repo` が gh-manage でない case は、public のリポジトリのものだけを置ける。
+差分は `pr.diff` に置く。大きな差分は置かず、`case.json` の `head_sha` で指す。
 
 ### 回数の上限
 
