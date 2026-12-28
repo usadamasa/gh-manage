@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.18](https://github.com/usadamasa/gh-manage/compare/v2026.1228.17...v2026.1228.18) - 2026-12-28
+
+### Refactoring
+- feat: claude-review の判定の組み立てを、Release のバイナリに切り替える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/251
+
 ## [v2026.1228.17](https://github.com/usadamasa/gh-manage/compare/v2026.1228.16...v2026.1228.17) - 2026-12-28
 
 ### Refactoring
