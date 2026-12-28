@@ -27,6 +27,15 @@ steps:
       devshell: lint
 ```
 
+## flake の入力の取得
+
+`nix develop` の前に `nix flake prefetch-inputs --option substitute false` で、flake の入力を tarball の cache へ置く。
+先に置かないと、`nix develop` は nixpkgs の source を binary cache から `/nix/store` へ展開する
+(ログの `copying path '/nix/store/...-source' from 'https://cache.nixos.org'`)。
+nixpkgs はファイルの数が多く、この展開が macOS の runner で 21〜33 秒、Linux で 8 秒ほどかかる。
+先に取ると macOS で 10〜13 秒、Linux で 3 秒ほどになり、評価は lazy trees で tarball の cache から読む。
+nix store の cache を戻した job でも source は GC で消えているので、`cache` の値によらず効く。
+
 ## Nix store の cache
 
 `nix-community/cache-nix-action` で `/nix/store` を GitHub Actions の cache に載せ、
@@ -45,6 +54,13 @@ devShell ごとに store の中身が違うので、同じ key を使い回す�
 devShell に自前でビルドする derivation が無く、計測で cache の restore の方が binary cache からの取得より遅いときは、
 `cache: false` にする。restore も保存もしなくなる。
 `cache: false` のリポジトリには、次節の nix-cache.yaml を置かない。
+
+macOS の runner では、`cache: true` の restore (700 MB で 33〜40 秒) が binary cache からの取得 (40〜60 秒) と大きく変わらない。
+加えて `cache: true` のあいだは Nix の installer を 3.24.5 に固定していて
+([cache-nix-action#372](https://github.com/nix-community/cache-nix-action/issues/372))、macOS では install が
+固定しないとき (19〜29 秒) より 20 秒ほど遅い (41〜47 秒)。
+数字は gh-manage の devShell (store 3 GiB) を macos-latest で測ったもの (2026-12-28)。
+closure が小さい devShell ほど取得は短くなるが、install の差は残るので、`cache: false` が有利になる。
 
 保存するのは default branch の run (`schedule` を含む) が成功したときだけで、PR と `merge_group` の run は戻すだけ。
 GitHub の cache は保存した ref・base ref・default branch の分しか読めず、PR の ref に保存しても他の PR からは使えない。
