@@ -1175,10 +1175,14 @@ finding_json() {
   VERDICT="$(post_verdict high claude | jq -c '.summary = "large-verdict-summary"
     | .findings = [range(400) as $i | .findings[0] | .problem = ("p" * 400) | .path = "src/\($i).go"]')"
   [ "${#VERDICT}" -gt 131072 ]
+  # 本文の上限は verdict より大きくし、render.jq に切り方を探させない (既定の上限では指摘 400 件の切り方を探して 20 秒かかる)。
+  # 切り方は上の「上限を超えるなら」からのテストが小さな上限で見る
+  export MAX_BODY_CHARS=1000000
   run_post
 
   [ "$status" -eq 0 ]
   grep -q 'large-verdict-summary' "$WORK_DIR/review.md"
+  data_json | jq -e '.truncated == false and .omitted_findings == 0 and (.findings | length) == 400'
   data_json | jq -e '.risk == "high" and .source == "claude"'
 }
 
