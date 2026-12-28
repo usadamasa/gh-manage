@@ -213,6 +213,7 @@ direnv allow
 ```
 
 ツールの版を上げるときは `task nix:update` で `flake.lock` を更新する。
+nixpkgs の Go が脆弱性の修正版より古いあいだは、[nix/patch-go](nix/patch-go/README.md) が go.dev の配布バイナリに差し替える。
 Dependabot も `flake.lock`・`go.mod`・workflow の action を週次で上げる (`.github/dependabot.yml`)。
 
 ### コマンド

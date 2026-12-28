@@ -15,6 +15,7 @@ gh-manage は、自分 (usadamasa) が保有する GitHub リポジトリの設�
 │   ├── github/         # GitHub REST API クライアント (go-github)。token の探索は go-gh
 │   ├── reconcile/      # desired と live の差分 (plan)
 │   └── version/        # バージョン解決
+├── nix/patch-go/      # nixpkgs の Go が修正版より古いあいだの差し替え。他のリポジトリも flake の input で読む
 ├── settings/           # 管理対象の宣言 (base.yaml + repos/<name>.yaml)。repos/<name>.yaml は snapshot で作る
 ├── docs/               # セットアップ手順
 └── Taskfile.yaml
