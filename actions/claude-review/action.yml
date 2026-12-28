@@ -43,25 +43,26 @@ runs:
   using: 'composite'
   steps:
     # 上限に達した PR と、回数を数えられない PR では、差分も取らず Claude も呼ばない
+    # 判定のコマンド (cmd/claude-review) は、binary.txt が固定した版のバイナリを Release から取り、sha256 を確かめて使う。
+    # 取れないか sha256 が合わなければ step が落ち、呼び出し側の job が high の error を後段へ渡す。この step には token を渡さない。
+    # rounds・prepare・verdict のどの step も使うので、最初に取る
+    - id: bin
+      shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/claude-review
+      run: '"$GITHUB_ACTION_PATH/fetch-bin.sh"'
+
     - id: rounds
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
         REPO: ${{ github.repository }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         MAX_ROUNDS: ${{ inputs.max-rounds }}
         RUN_ATTEMPT: ${{ github.run_attempt }}
         WORK_DIR: ${{ runner.temp }}/claude-review
       run: '"$GITHUB_ACTION_PATH/rounds.sh"'
-
-    # 判定のコマンド (cmd/claude-review) は、binary.txt が固定した版のバイナリを Release から取り、sha256 を確かめて使う。
-    # 取れないか sha256 が合わなければ step が落ち、呼び出し側の job が high の error を後段へ渡す。この step には token を渡さない。
-    # verdict の step は上限で止めたときも動くので、rounds の結果にかかわらず取る
-    - id: bin
-      shell: bash
-      env:
-        WORK_DIR: ${{ runner.temp }}/claude-review
-      run: '"$GITHUB_ACTION_PATH/fetch-bin.sh"'
 
     - id: prepare
       if: steps.rounds.outputs.proceed == 'true'

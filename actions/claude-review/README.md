@@ -128,12 +128,13 @@ jobs:
 
 ### 判定のコマンド
 
-高リスクパスの照合、レビューとリスクをまとめた判定 (`verdict`) の組み立て、PR に書くコメントの本文 (`comment`) は、
+レビューの回数の数え (`rounds`)、高リスクパスの照合と prompt の組み立て (`prepare`)、レビューとリスクをまとめた判定 (`verdict`) の組み立て、
+PR に書くコメントの本文 (`comment`) は、
 Go のコマンド (`cmd/claude-review`) が行う。action は実行時にビルドせず、
 [binary.txt](binary.txt) が固定した版のバイナリを gh-manage の Release から取り、sha256 を確かめてから使う ([fetch-bin.sh](fetch-bin.sh))。
 取れないか sha256 が合わなければ step が落ち、判定は `high` (`source: error`) になる。取る step には token を渡さない。
 `claude-review-post` も同じ版を取る。取れなければ、決まった文の `high` (`source: error`) のコメントを書き、job は失敗で終える。
-`claude-review-post` はコマンドを token の無い環境で動かす。
+GitHub の API を読み書きするのは script で、コマンドは token の無い環境で動かす。
 対応する runner は Linux の x86_64 と arm64。
 
 action が使うのは固定した版のバイナリで、同じ commit の `cmd/claude-review` ではない。Go の判定を変えたら、
@@ -204,7 +205,7 @@ prompt.md を変えたときは、gh-manage の workflow `claude-review-eval` (`
 
 ### 回数の上限
 
-Claude を呼ぶ前に、[rounds.sh](rounds.sh) が、`github-actions[bot]` が書いた claude-review のレビューを数える。
+Claude を呼ぶ前に、[rounds.sh](rounds.sh) が reviews API を読み、`claude-review rounds` が、`github-actions[bot]` が書いた claude-review のレビューを数える。
 隠したレビューと、レビューを得られなかった回も数に入る。
 
 | 状況 | すること |
