@@ -4,6 +4,7 @@
 
 | action | 内容 |
 | --- | --- |
+| [auto-merge-low](auto-merge-low/README.md) | claude-review が low と判定し、CI が通った PR をマージする |
 | [claude-review](claude-review/README.md) | PR の差分を Claude にレビューさせ、リスク (low / high) を決める |
 | [claude-review-post](claude-review-post/README.md) | claude-review の結果を PR のコメント・commit status・ラベルに書く |
 | [setup-nix](setup-nix/README.md) | Nix を入れ、devShell を後続の step へ渡す |

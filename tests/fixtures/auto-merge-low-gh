@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# テスト用の gh。token と引数を GH_LOG へ 1 行で残し、読み取りの API には、パスの記号を _ に替えた名前のファイルを
+# GH_STUB_DIR から返す。ファイルが無い読み取りは API の失敗として exit 1 で終える。
+set -euo pipefail
+
+printf '%s|%s\n' "${GH_TOKEN:-}" "$*" >> "$GH_LOG"
+
+path=""
+for arg in "$@"; do
+  case "$arg" in
+    repos/*) path=$arg ;;
+  esac
+done
+
+case "$*" in
+  *"--method PUT"*)
+    [ -z "${GH_STUB_FAIL_MERGE:-}" ] || { printf 'stub: HTTP 409: Head branch was modified\n' >&2; exit 1; }
+    printf '{"merged":true}\n'
+    ;;
+  *"--method POST"*)
+    printf '[]\n'
+    ;;
+  *)
+    file="$GH_STUB_DIR/$(printf '%s' "$path" | tr -c 'A-Za-z0-9\n' '_').json"
+    [ -f "$file" ] || { printf 'stub: no response for %s\n' "$path" >&2; exit 1; }
+    cat "$file"
+    ;;
+esac

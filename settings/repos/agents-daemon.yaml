@@ -15,6 +15,21 @@ actions_policies:
         parameters:
           allowed_events:
             - pull_request_target
+  # low の PR の自動マージ (actions/auto-merge-low/README.md)。スイッチの変数 AUTO_MERGE_LOW はここに書かない。
+  # 書くと apply のたびに値が戻り、止めたものが動き出しうる
+  auto-merge-low-events:
+    enforcement: active
+    conditions:
+      workflow_path:
+        include:
+          - .github/workflows/auto-merge-low.yaml
+        exclude: []
+    rules:
+      - type: restrict_action_events
+        parameters:
+          allowed_events:
+            - pull_request_target
+            - workflow_run
 secrets:
   CLAUDE_CODE_OAUTH_TOKEN:
     from_env: CLAUDE_CODE_OAUTH_TOKEN
@@ -28,6 +43,12 @@ labels:
   "risk: high":
     color: "d93f0b"
     description: "人のレビューが要る"
+  hold:
+    color: "fbca04"
+    description: "自動マージを止める。外すと再び対象になる"
+  auto-merged:
+    color: "bfd4f2"
+    description: "人の指示なしにマージされた"
   # tagpr と Dependabot が付ける
   tagpr:
     color: "ededed"
