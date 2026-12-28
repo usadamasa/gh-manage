@@ -28,6 +28,9 @@ rulesets:
             - context: ci-status-check
           strict_required_status_checks_policy: false
 labels:
+  # PR に付くと tagpr が minor を上げる (go-template の .tagpr の minorLabels)
+  breaking-change:
+    color: "f60901"
   # tagpr と Dependabot が付ける
   tagpr:
     color: "ededed"
