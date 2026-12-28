@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1228.11](https://github.com/usadamasa/gh-manage/compare/v2026.1228.10...v2026.1228.11) - 2026-12-28
+
+### Features
+- feat: 自動マージを dry-run で 8 リポジトリへ広げる by @usadamasa in https://github.com/usadamasa/gh-manage/pull/232
+
 ## [v2026.1228.10](https://github.com/usadamasa/gh-manage/compare/v2026.1228.9...v2026.1228.10) - 2026-12-28
 
 ### Dependencies
