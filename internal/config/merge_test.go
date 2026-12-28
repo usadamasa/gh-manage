@@ -32,94 +32,202 @@ func TestMerge(t *testing.T) {
 		want    string
 	}{
 		{
-			name:    "overlay が {} なら base がそのまま出る",
-			base:    "repository:\n  has_wiki: false\n",
+			name: "overlay が {} なら base がそのまま出る",
+			base: `repository:
+  has_wiki: false
+`,
 			overlay: "{}",
-			want:    "repository:\n  has_wiki: false\n",
+			want: `repository:
+  has_wiki: false
+`,
 		},
 		{
-			name:    "overlay が空でも base がそのまま出る",
-			base:    "repository:\n  has_wiki: false\n",
+			name: "overlay が空でも base がそのまま出る",
+			base: `repository:
+  has_wiki: false
+`,
 			overlay: "",
-			want:    "repository:\n  has_wiki: false\n",
+			want: `repository:
+  has_wiki: false
+`,
 		},
 		{
-			name:    "map は再帰的に merge する",
-			base:    "repository:\n  has_wiki: false\n  visibility: public\n",
-			overlay: "repository:\n  visibility: private\n",
-			want:    "repository:\n  has_wiki: false\n  visibility: private\n",
+			name: "map は再帰的に merge する",
+			base: `repository:
+  has_wiki: false
+  visibility: public
+`,
+			overlay: `repository:
+  visibility: private
+`,
+			want: `repository:
+  has_wiki: false
+  visibility: private
+`,
 		},
 		{
-			name:    "null は base のキーを削除する",
-			base:    "secrets:\n  A:\n    from_env: A\n  B:\n    from_env: B\n",
-			overlay: "secrets:\n  A: null\n",
-			want:    "secrets:\n  B:\n    from_env: B\n",
+			name: "null は base のキーを削除する",
+			base: `secrets:
+  A:
+    from_env: A
+  B:
+    from_env: B
+`,
+			overlay: `secrets:
+  A: null
+`,
+			want: `secrets:
+  B:
+    from_env: B
+`,
 		},
 		{
-			name:    "~ も null として扱う",
-			base:    "secrets:\n  A:\n    from_env: A\n",
-			overlay: "secrets:\n  A: ~\n",
-			want:    "secrets: {}\n",
+			name: "~ も null として扱う",
+			base: `secrets:
+  A:
+    from_env: A
+`,
+			overlay: `secrets:
+  A: ~
+`,
+			want: "secrets: {}\n",
 		},
 		{
-			name:    "トップレベルの null はセクションごと削除する",
-			base:    "rulesets:\n  main: {}\nprune:\n  rulesets: true\n",
+			name: "トップレベルの null はセクションごと削除する",
+			base: `rulesets:
+  main: {}
+prune:
+  rulesets: true
+`,
 			overlay: "rulesets: null\n",
-			want:    "prune:\n  rulesets: true\n",
+			want: `prune:
+  rulesets: true
+`,
 		},
 		{
-			name:    "base に無いキーへの null は何もしない",
-			base:    "repository:\n  has_wiki: false\n",
-			overlay: "repository:\n  homepage: null\n",
-			want:    "repository:\n  has_wiki: false\n",
+			name: "base に無いキーへの null は何もしない",
+			base: `repository:
+  has_wiki: false
+`,
+			overlay: `repository:
+  homepage: null
+`,
+			want: `repository:
+  has_wiki: false
+`,
 		},
 		{
-			name:    "list は丸ごと置き換える",
-			base:    "rules:\n  - type: deletion\n  - type: non_fast_forward\n",
-			overlay: "rules:\n  - type: pull_request\n",
-			want:    "rules:\n  - type: pull_request\n",
+			name: "list は丸ごと置き換える",
+			base: `rules:
+  - type: deletion
+  - type: non_fast_forward
+`,
+			overlay: `rules:
+  - type: pull_request
+`,
+			want: `rules:
+  - type: pull_request
+`,
 		},
 		{
-			name:    "list の中の null は削除でなく値として残す",
-			base:    "rules:\n  - type: deletion\n",
-			overlay: "rules:\n  - type: code_coverage\n    parameters:\n      minimum_coverage: null\n",
-			want:    "rules:\n  - type: code_coverage\n    parameters:\n      minimum_coverage: null\n",
+			name: "list の中の null は削除でなく値として残す",
+			base: `rules:
+  - type: deletion
+`,
+			overlay: `rules:
+  - type: code_coverage
+    parameters:
+      minimum_coverage: null
+`,
+			want: `rules:
+  - type: code_coverage
+    parameters:
+      minimum_coverage: null
+`,
 		},
 		{
-			name:    "prune は overlay の値で上書きする",
-			base:    "prune:\n  rulesets: false\n  secrets: true\n",
-			overlay: "prune:\n  rulesets: true\n",
-			want:    "prune:\n  rulesets: true\n  secrets: true\n",
+			name: "prune は overlay の値で上書きする",
+			base: `prune:
+  rulesets: false
+  secrets: true
+`,
+			overlay: `prune:
+  rulesets: true
+`,
+			want: `prune:
+  rulesets: true
+  secrets: true
+`,
 		},
 		{
-			name:    "labels は名前をキーに merge し、repo は足す・上書きする・null で外す",
-			base:    "labels:\n  bug:\n    color: d73a4a\n    description: broken\n  epic:\n    color: 3e4b9e\n  wontfix:\n    color: ffffff\n",
-			overlay: "labels:\n  bug:\n    color: ff0000\n  wontfix: null\n  \"area: dev\":\n    color: 1d76db\n",
-			want:    "labels:\n  bug:\n    color: ff0000\n    description: broken\n  epic:\n    color: 3e4b9e\n  \"area: dev\":\n    color: 1d76db\n",
+			name: "labels は名前をキーに merge し、repo は足す・上書きする・null で外す",
+			base: `labels:
+  bug:
+    color: d73a4a
+    description: broken
+  epic:
+    color: 3e4b9e
+  wontfix:
+    color: ffffff
+`,
+			overlay: `labels:
+  bug:
+    color: ff0000
+  wontfix: null
+  "area: dev":
+    color: 1d76db
+`,
+			want: `labels:
+  bug:
+    color: ff0000
+    description: broken
+  epic:
+    color: 3e4b9e
+  "area: dev":
+    color: 1d76db
+`,
 		},
 		{
-			name:    "scalar を map で置き換える",
-			base:    "a: x\n",
-			overlay: "a:\n  b: 1\n",
-			want:    "a:\n  b: 1\n",
+			name: "scalar を map で置き換える",
+			base: "a: x\n",
+			overlay: `a:
+  b: 1
+`,
+			want: `a:
+  b: 1
+`,
 		},
 		{
-			name:    "overlay にだけあるキーは後ろに足し、その中の null は落とす",
-			base:    "z: 1\n",
-			overlay: "a:\n  b: null\n  c: 1\n",
-			want:    "z: 1\na:\n  c: 1\n",
+			name: "overlay にだけあるキーは後ろに足し、その中の null は落とす",
+			base: "z: 1\n",
+			overlay: `a:
+  b: null
+  c: 1
+`,
+			want: `z: 1
+a:
+  c: 1
+`,
 		},
 		{
-			name:    "base 側の null も落とす",
-			base:    "a: null\nb: 1\n",
+			name: "base 側の null も落とす",
+			base: `a: null
+b: 1
+`,
 			overlay: "{}",
 			want:    "b: 1\n",
 		},
 		{
-			name:    "scalar の書き方を保つ",
-			base:    "variables:\n  GO_VERSION: 1.10\n  MODE: \"0755\"\n",
+			name: "scalar の書き方を保つ",
+			base: `variables:
+  GO_VERSION: 1.10
+  MODE: "0755"
+`,
 			overlay: "{}",
-			want:    "variables:\n  GO_VERSION: 1.10\n  MODE: \"0755\"\n",
+			want: `variables:
+  GO_VERSION: 1.10
+  MODE: "0755"
+`,
 		},
 	}
 	for _, tt := range tests {
@@ -133,8 +241,14 @@ func TestMerge(t *testing.T) {
 }
 
 func TestMerge_DoesNotMutateInputs(t *testing.T) {
-	const baseSrc = "repository:\n  has_wiki: false\nlist:\n  - a\n"
-	const overlaySrc = "repository:\n  has_wiki: true\n"
+	const baseSrc = `repository:
+  has_wiki: false
+list:
+  - a
+`
+	const overlaySrc = `repository:
+  has_wiki: true
+`
 	base, overlay := parseNode(t, baseSrc), parseNode(t, overlaySrc)
 
 	got := merge(base, overlay)

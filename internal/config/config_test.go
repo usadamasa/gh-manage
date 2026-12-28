@@ -57,8 +57,10 @@ func TestLoad_Errors(t *testing.T) {
 		wantErr  []string
 	}{
 		{
-			name:    "base の定義に無いキー",
-			base:    "repository:\n  has_wikii: false\n",
+			name: "base の定義に無いキー",
+			base: `repository:
+  has_wikii: false
+`,
 			wantErr: []string{"base.yaml", "has_wikii"},
 		},
 		{
@@ -68,46 +70,64 @@ func TestLoad_Errors(t *testing.T) {
 			wantErr:  []string{"foo.yaml", "rulesetz"},
 		},
 		{
-			name:     "secret に平文を書く",
-			base:     testBase,
-			overlays: map[string]string{"foo": "secrets:\n  TOKEN: plain-text\n"},
-			wantErr:  []string{"foo.yaml", "TOKEN", "from_env"},
+			name: "secret に平文を書く",
+			base: testBase,
+			overlays: map[string]string{"foo": `secrets:
+  TOKEN: plain-text
+`},
+			wantErr: []string{"foo.yaml", "TOKEN", "from_env"},
 		},
 		{
-			name:     "secret に value キーを書く",
-			base:     testBase,
-			overlays: map[string]string{"foo": "secrets:\n  TOKEN:\n    value: plain-text\n"},
-			wantErr:  []string{"foo.yaml", "value"},
+			name: "secret に value キーを書く",
+			base: testBase,
+			overlays: map[string]string{"foo": `secrets:
+  TOKEN:
+    value: plain-text
+`},
+			wantErr: []string{"foo.yaml", "value"},
 		},
 		{
-			name:     "dependabot secret に平文を書く",
-			base:     testBase,
-			overlays: map[string]string{"foo": "dependabot_secrets:\n  TOKEN: plain-text\n"},
-			wantErr:  []string{"foo.yaml", "TOKEN", "from_env"},
+			name: "dependabot secret に平文を書く",
+			base: testBase,
+			overlays: map[string]string{"foo": `dependabot_secrets:
+  TOKEN: plain-text
+`},
+			wantErr: []string{"foo.yaml", "TOKEN", "from_env"},
 		},
 		{
-			name:     "variable に from_env 以外のキーを書く",
-			base:     testBase,
-			overlays: map[string]string{"foo": "variables:\n  FOO:\n    value: x\n"},
-			wantErr:  []string{"foo.yaml", "FOO", "value"},
+			name: "variable に from_env 以外のキーを書く",
+			base: testBase,
+			overlays: map[string]string{"foo": `variables:
+  FOO:
+    value: x
+`},
+			wantErr: []string{"foo.yaml", "FOO", "value"},
 		},
 		{
-			name:     "variable の from_env が空",
-			base:     testBase,
-			overlays: map[string]string{"foo": "variables:\n  FOO:\n    from_env: \"\"\n"},
-			wantErr:  []string{"foo.yaml", "FOO", "from_env"},
+			name: "variable の from_env が空",
+			base: testBase,
+			overlays: map[string]string{"foo": `variables:
+  FOO:
+    from_env: ""
+`},
+			wantErr: []string{"foo.yaml", "FOO", "from_env"},
 		},
 		{
-			name:     "ruleset の中の定義に無いキー",
-			base:     testBase,
-			overlays: map[string]string{"foo": "rulesets:\n  main:\n    enforcment: active\n"},
-			wantErr:  []string{"foo.yaml", "enforcment"},
+			name: "ruleset の中の定義に無いキー",
+			base: testBase,
+			overlays: map[string]string{"foo": `rulesets:
+  main:
+    enforcment: active
+`},
+			wantErr: []string{"foo.yaml", "enforcment"},
 		},
 		{
-			name:     "repository.name は書けない (rename を防ぐ)",
-			base:     testBase,
-			overlays: map[string]string{"foo": "repository:\n  name: bar\n"},
-			wantErr:  []string{"foo.yaml", "name"},
+			name: "repository.name は書けない (rename を防ぐ)",
+			base: testBase,
+			overlays: map[string]string{"foo": `repository:
+  name: bar
+`},
+			wantErr: []string{"foo.yaml", "name"},
 		},
 		{
 			name:    "YAML の構文エラー",
@@ -205,21 +225,32 @@ func TestRender(t *testing.T) {
 			want:    func(*Settings) {},
 		},
 		{
-			name:    "repository を上書きする",
-			overlay: "repository:\n  visibility: private\n  description: hello\n",
+			name: "repository を上書きする",
+			overlay: `repository:
+  visibility: private
+  description: hello
+`,
 			want: func(s *Settings) {
 				s.Repository.Visibility = new("private")
 				s.Repository.Description = new("hello")
 			},
 		},
 		{
-			name:    "null で secret を削除する",
-			overlay: "secrets:\n  TAGPR_PRIVATE_KEY: null\n",
-			want:    func(s *Settings) { s.Secrets = map[string]Secret{} },
+			name: "null で secret を削除する",
+			overlay: `secrets:
+  TAGPR_PRIVATE_KEY: null
+`,
+			want: func(s *Settings) { s.Secrets = map[string]Secret{} },
 		},
 		{
-			name:    "rules は丸ごと置き換える",
-			overlay: "rulesets:\n  main:\n    rules:\n      - type: pull_request\n        parameters:\n          required_approving_review_count: 0\n",
+			name: "rules は丸ごと置き換える",
+			overlay: `rulesets:
+  main:
+    rules:
+      - type: pull_request
+        parameters:
+          required_approving_review_count: 0
+`,
 			want: func(s *Settings) {
 				rs := s.Rulesets["main"]
 				rs.Rules = []Rule{{Type: "pull_request", Parameters: map[string]any{"required_approving_review_count": 0}}}
@@ -227,17 +258,22 @@ func TestRender(t *testing.T) {
 			},
 		},
 		{
-			name:    "prune を overlay で上書きする",
-			overlay: "prune:\n  rulesets: true\n  secrets: false\n",
+			name: "prune を overlay で上書きする",
+			overlay: `prune:
+  rulesets: true
+  secrets: false
+`,
 			want: func(s *Settings) {
 				s.Prune.Rulesets = true
 				s.Prune.Secrets = false
 			},
 		},
 		{
-			name:    "variable の値は書いたとおりの文字列になる",
-			overlay: "variables:\n  GO_VERSION: 1.10\n",
-			want:    func(s *Settings) { s.Variables = Variables{"GO_VERSION": {Value: "1.10"}} },
+			name: "variable の値は書いたとおりの文字列になる",
+			overlay: `variables:
+  GO_VERSION: 1.10
+`,
+			want: func(s *Settings) { s.Variables = Variables{"GO_VERSION": {Value: "1.10"}} },
 		},
 		{
 			name: "private でも Dependabot の設定は書ける",
@@ -253,21 +289,33 @@ security:
 			},
 		},
 		{
-			name:    "dependabot_runner は private なら runner のラベルを書ける",
-			overlay: "repository:\n  visibility: private\ndependabot_runner: my-runner\n",
+			name: "dependabot_runner は private なら runner のラベルを書ける",
+			overlay: `repository:
+  visibility: private
+dependabot_runner: my-runner
+`,
 			want: func(s *Settings) {
 				s.Repository.Visibility = new("private")
 				s.DependabotRunner = "my-runner"
 			},
 		},
 		{
-			name:    "variable は from_env でも書ける",
-			overlay: "variables:\n  CLIENT_ID:\n    from_env: TAGPR_CLIENT_ID\n",
-			want:    func(s *Settings) { s.Variables = Variables{"CLIENT_ID": {FromEnv: "TAGPR_CLIENT_ID"}} },
+			name: "variable は from_env でも書ける",
+			overlay: `variables:
+  CLIENT_ID:
+    from_env: TAGPR_CLIENT_ID
+`,
+			want: func(s *Settings) { s.Variables = Variables{"CLIENT_ID": {FromEnv: "TAGPR_CLIENT_ID"}} },
 		},
 		{
-			name:    "variables と dependabot_secrets と topics を足す",
-			overlay: "topics: [go, cli]\nvariables:\n  FOO: bar\ndependabot_secrets:\n  NPM_TOKEN:\n    from_env: NPM_TOKEN\n",
+			name: "variables と dependabot_secrets と topics を足す",
+			overlay: `topics: [go, cli]
+variables:
+  FOO: bar
+dependabot_secrets:
+  NPM_TOKEN:
+    from_env: NPM_TOKEN
+`,
 			want: func(s *Settings) {
 				s.Topics = []string{"go", "cli"}
 				s.Variables = Variables{"FOO": {Value: "bar"}}
@@ -312,19 +360,51 @@ func TestRender_ValidationErrors(t *testing.T) {
 		overlay string
 		wantErr string
 	}{
-		{"visibility の値", "repository:\n  visibility: secret\n", "visibility"},
-		{"from_env が空", "secrets:\n  TOKEN:\n    from_env: \"\"\n", "TOKEN"},
-		{"from_env が環境変数名でない", "secrets:\n  TOKEN:\n    from_env: \"a b\"\n", "TOKEN"},
-		{"secret 名が不正", "secrets:\n  GITHUB_TOKEN:\n    from_env: X\n", "GITHUB_TOKEN"},
-		{"variable 名が不正", "variables:\n  1FOO: x\n", "1FOO"},
-		{"variable の from_env が環境変数名でない", "variables:\n  FOO:\n    from_env: \"a b\"\n", "FOO"},
-		{"ruleset の enforcement", "rulesets:\n  main:\n    enforcement: on\n", "enforcement"},
-		{"ruleset の target", "rulesets:\n  main:\n    target: commit\n", "target"},
-		{"rule の type が空", "rulesets:\n  main:\n    rules:\n      - parameters: {}\n", "type"},
-		{"ruleset の target が無い", "rulesets:\n  other:\n    enforcement: active\n", "other"},
+		{"visibility の値", `repository:
+  visibility: secret
+`, "visibility"},
+		{"from_env が空", `secrets:
+  TOKEN:
+    from_env: ""
+`, "TOKEN"},
+		{"from_env が環境変数名でない", `secrets:
+  TOKEN:
+    from_env: "a b"
+`, "TOKEN"},
+		{"secret 名が不正", `secrets:
+  GITHUB_TOKEN:
+    from_env: X
+`, "GITHUB_TOKEN"},
+		{"variable 名が不正", `variables:
+  1FOO: x
+`, "1FOO"},
+		{"variable の from_env が環境変数名でない", `variables:
+  FOO:
+    from_env: "a b"
+`, "FOO"},
+		{"ruleset の enforcement", `rulesets:
+  main:
+    enforcement: on
+`, "enforcement"},
+		{"ruleset の target", `rulesets:
+  main:
+    target: commit
+`, "target"},
+		{"rule の type が空", `rulesets:
+  main:
+    rules:
+      - parameters: {}
+`, "type"},
+		{"ruleset の target が無い", `rulesets:
+  other:
+    enforcement: active
+`, "other"},
 		{"managed_topic が topic の命名規則から外れる", "managed_topic: \"Managed Topic\"\n", "managed_topic"},
 		{"dependabot_runner の前後の空白", "dependabot_runner: \" standard\"\n", "dependabot_runner:"},
-		{"public の dependabot_runner にラベル", "repository:\n  visibility: public\ndependabot_runner: my-runner\n", "dependabot_runner:"},
+		{"public の dependabot_runner にラベル", `repository:
+  visibility: public
+dependabot_runner: my-runner
+`, "dependabot_runner:"},
 		{"private の secret_scanning", `repository:
   visibility: private
 security:

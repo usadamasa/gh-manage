@@ -75,14 +75,21 @@ const secretValue = "s3cr3t-value"
 
 // a の live は has_wiki: false (newFakeAPI)
 var wikiOn = map[string]string{
-	"base.yaml":    "{}\n",
-	"repos/a.yaml": "repository:\n  has_wiki: true\n",
+	"base.yaml": "{}\n",
+	"repos/a.yaml": `repository:
+  has_wiki: true
+`,
 }
 
 // withToken declares the secret TOKEN that a already has.
 var withToken = map[string]string{
-	"base.yaml":    "secrets:\n  TOKEN:\n    from_env: TOKEN\n",
-	"repos/a.yaml": "variables:\n  GO: \"1.27\"\n",
+	"base.yaml": `secrets:
+  TOKEN:
+    from_env: TOKEN
+`,
+	"repos/a.yaml": `variables:
+  GO: "1.27"
+`,
 }
 
 func TestApplyCmd(t *testing.T) {
@@ -130,8 +137,11 @@ func TestApplyCmd(t *testing.T) {
 			wantOut:   "a: secret TOKEN を書き直す",
 		},
 		{
-			name:  "secret を書き直すだけでも確認する",
-			files: map[string]string{"base.yaml": "secrets:\n  TOKEN:\n    from_env: TOKEN\n", "repos/a.yaml": "{}\n"},
+			name: "secret を書き直すだけでも確認する",
+			files: map[string]string{"base.yaml": `secrets:
+  TOKEN:
+    from_env: TOKEN
+`, "repos/a.yaml": "{}\n"},
 			env:   map[string]string{"TOKEN": secretValue},
 			stdin: "\n",
 			// 平文の値は出力に出さない (execApply が確かめる)
@@ -144,23 +154,38 @@ func TestApplyCmd(t *testing.T) {
 			wantErr: "TOKEN",
 		},
 		{
-			name:      "from_env の variable は環境変数の値で作る",
-			files:     map[string]string{"base.yaml": "{}\n", "repos/a.yaml": "variables:\n  GO:\n    from_env: GO_VERSION\n"},
+			name: "from_env の variable は環境変数の値で作る",
+			files: map[string]string{"base.yaml": "{}\n", "repos/a.yaml": `variables:
+  GO:
+    from_env: GO_VERSION
+`},
 			env:       map[string]string{"GO_VERSION": "1.27"},
 			args:      []string{"--yes"},
 			wantCalls: []string{`POST repos/o/a/actions/variables {"name":"GO","value":"1.27"}`},
 		},
 		{
-			name:    "from_env の variable の環境変数が無ければ 1 件も書かずに止める",
-			files:   map[string]string{"base.yaml": "{}\n", "repos/a.yaml": "repository:\n  has_wiki: true\nvariables:\n  GO:\n    from_env: GO_VERSION\n"},
+			name: "from_env の variable の環境変数が無ければ 1 件も書かずに止める",
+			files: map[string]string{"base.yaml": "{}\n", "repos/a.yaml": `repository:
+  has_wiki: true
+variables:
+  GO:
+    from_env: GO_VERSION
+`},
 			args:    []string{"--yes"},
 			wantErr: "GO_VERSION",
 		},
 		{
 			name: "actions_policy は無ければ名前を付けて POST する",
 			files: map[string]string{
-				"base.yaml":    "{}\n",
-				"repos/a.yaml": "actions_policies:\n  prt:\n    enforcement: active\n    rules:\n      - type: restrict_action_events\n        parameters:\n          allowed_events: [pull_request_target]\n",
+				"base.yaml": "{}\n",
+				"repos/a.yaml": `actions_policies:
+  prt:
+    enforcement: active
+    rules:
+      - type: restrict_action_events
+        parameters:
+          allowed_events: [pull_request_target]
+`,
 			},
 			args:      []string{"--yes"},
 			wantCalls: []string{`POST repos/o/a/actions/policies {"enforcement":"active","name":"prt","rules":[{"parameters":{"allowed_events":["pull_request_target"]},"type":"restrict_action_events"}]}`},
@@ -191,7 +216,9 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "prune.secrets なら宣言していない secret を消す",
 			files: map[string]string{
-				"base.yaml":    "prune:\n  secrets: true\n",
+				"base.yaml": `prune:
+  secrets: true
+`,
 				"repos/a.yaml": "{}\n",
 			},
 			args:      []string{"--yes"},
@@ -200,8 +227,12 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "prune.secrets でも data の secret は消さない",
 			files: map[string]string{
-				"base.yaml":    "prune:\n  secrets: true\n",
-				"repos/a.yaml": "data:\n  secrets: [TOKEN]\n",
+				"base.yaml": `prune:
+  secrets: true
+`,
+				"repos/a.yaml": `data:
+  secrets: [TOKEN]
+`,
 			},
 			args:    []string{"--yes"},
 			wantOut: "a: = no change\n",
@@ -209,8 +240,12 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "data の名前が live に無ければ 1 件も書かずに止める",
 			files: map[string]string{
-				"base.yaml":    "{}\n",
-				"repos/a.yaml": "repository:\n  has_wiki: true\ndata:\n  secrets: [GONE]\n",
+				"base.yaml": "{}\n",
+				"repos/a.yaml": `repository:
+  has_wiki: true
+data:
+  secrets: [GONE]
+`,
 			},
 			args:    []string{"--yes"},
 			wantErr: "data secret GONE",
@@ -218,8 +253,13 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "label を名前で upsert し、prune.labels なら宣言していない label を消す",
 			files: map[string]string{
-				"base.yaml":    "prune:\n  labels: true\n",
-				"repos/p.yaml": "labels:\n  new:\n    color: \"000000\"\n",
+				"base.yaml": `prune:
+  labels: true
+`,
+				"repos/p.yaml": `labels:
+  new:
+    color: "000000"
+`,
 			},
 			args: []string{"--yes"},
 			wantCalls: []string{
@@ -230,9 +270,13 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "private → public は --allow-publish が無ければ 1 件も書かない",
 			files: map[string]string{
-				"base.yaml":    "{}\n",
-				"repos/a.yaml": "repository:\n  has_wiki: true\n",
-				"repos/p.yaml": "repository:\n  visibility: public\n",
+				"base.yaml": "{}\n",
+				"repos/a.yaml": `repository:
+  has_wiki: true
+`,
+				"repos/p.yaml": `repository:
+  visibility: public
+`,
 			},
 			args:    []string{"--yes"},
 			wantErr: "--allow-publish",
@@ -240,8 +284,10 @@ func TestApplyCmd(t *testing.T) {
 		{
 			name: "--allow-publish なら public にする",
 			files: map[string]string{
-				"base.yaml":    "{}\n",
-				"repos/p.yaml": "repository:\n  visibility: public\n",
+				"base.yaml": "{}\n",
+				"repos/p.yaml": `repository:
+  visibility: public
+`,
 			},
 			args:      []string{"--yes", "--allow-publish"},
 			wantCalls: []string{`PATCH repos/o/p {"visibility":"public"}`},
