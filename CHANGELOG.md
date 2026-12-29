@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.6](https://github.com/usadamasa/gh-manage/compare/v2026.1229.5...v2026.1229.6) - 2026-12-29
+
+### Features
+- auto-merge-low が gh-manage の固定先だけの PR をマージの対象にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/273
+
 ## [v2026.1229.5](https://github.com/usadamasa/gh-manage/compare/v2026.1229.4...v2026.1229.5) - 2026-12-29
 
 ### Features
