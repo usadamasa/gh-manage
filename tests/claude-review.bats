@@ -37,7 +37,7 @@ setup() {
   unset GH_STUB_COMPARE GH_STUB_DIFF GH_STUB_FAIL_WRITE GH_STUB_REVIEWS GH_STUB_FAIL_MINIMIZE GH_STUB_FAIL_REVIEWS \
     GH_STUB_LABEL_MISSING GH_STUB_FAIL_ADD_LABEL GH_STUB_PR_LABELS GH_STUB_FAIL_REMOVE_RISK_LABEL \
     EXTRA_HIGH_RISK_PATHS REVIEW_INSTRUCTIONS MAX_ROUNDS MAX_BODY_CHARS EXECUTION_FILE \
-    GH_STUB_REST_REVIEWS LIMIT_REASON RUN_ATTEMPT
+    GH_STUB_REST_REVIEWS LIMIT_REASON RUN_ATTEMPT GH_STUB_PIN_STATUS
 }
 
 # PR に今付いているラベル (issues API の応答) を作る。引数はラベルの名前
@@ -331,6 +331,87 @@ write_sized_diff() {
   [ "$status" -eq 0 ]
   [ "$(output_value call-claude)" = false ]
   [[ "$(output_value skip-reason)" == *'差分の本文'* ]]
+}
+
+# gh-manage の固定先だけを進める差分 (claude-review の workflow の uses: と actions.lock)。差分の形の判定は Go のテストが見る。
+# ここでは、新しい commit が gh-manage の main に入っているかを prepare.sh が確かめることを見る
+readonly PIN_COMMIT=6b810bddc2746c17ecf372b0c15069bca4f7099d
+write_pin_diff() {
+  write_compare .github/workflows/actions.lock .github/workflows/claude-review.yaml
+  write_diff "diff --git a/.github/workflows/actions.lock b/.github/workflows/actions.lock
+index 01309ec..1dd77a4 100644
+--- a/.github/workflows/actions.lock
++++ b/.github/workflows/actions.lock
+@@ -58,7 +58,7 @@ dependencies:
+-    'usadamasa/gh-manage@v1':
+-        ref: 'v1'
+-        commit: 'sha1-a1eaecb61497f618b5c27103d859b0a50e4c325a'
++    'usadamasa/gh-manage@v2':
++        ref: 'v2'
++        commit: 'sha1-$PIN_COMMIT'
+diff --git a/.github/workflows/claude-review.yaml b/.github/workflows/claude-review.yaml
+index e990917..1327090 100644
+--- a/.github/workflows/claude-review.yaml
++++ b/.github/workflows/claude-review.yaml
+@@ -37,7 +37,7 @@ jobs:
+-        uses: usadamasa/gh-manage/actions/claude-review@v1
++        uses: usadamasa/gh-manage/actions/claude-review@v2"
+}
+
+@test "prepare: gh-manage の固定先だけの差分で、commit が main に入っていれば、自己変更パスで固定せず prompt に節を足す" {
+  for status_value in ahead identical; do
+    : > "$GITHUB_OUTPUT"
+    : > "$GH_LOG"
+    write_pin_diff
+    export GH_STUB_PIN_STATUS=$status_value
+    run "$REVIEW_DIR/prepare.sh"
+
+    [ "$status" -eq 0 ]
+    [ "$(output_value call-claude)" = true ]
+    [ -z "$(output_value forced-paths)" ]
+    [[ "$(output_value high-risk-paths)" == *'.github/workflows/claude-review.yaml'* ]]
+    output_value prompt | grep -qx '## gh-manage の固定先の更新'
+    grep -qxF "api repos/usadamasa/gh-manage/compare/$PIN_COMMIT...main --jq .status" "$GH_LOG"
+  done
+}
+
+@test "prepare: 固定先の commit が gh-manage の main に入っていなければ、自己変更パスで固定する" {
+  for status_value in diverged behind; do
+    : > "$GITHUB_OUTPUT"
+    write_pin_diff
+    export GH_STUB_PIN_STATUS=$status_value
+    run "$REVIEW_DIR/prepare.sh"
+
+    [ "$status" -eq 0 ]
+    [ "$(output_value call-claude)" = true ]
+    [ "$(output_value forced-paths)" = .github/workflows/claude-review.yaml ]
+    [[ "$(output_value prompt)" != *'## gh-manage の固定先の更新'* ]]
+  done
+}
+
+@test "prepare: 固定先の commit を確かめる API が失敗したら、自己変更パスで固定する" {
+  write_pin_diff
+  run "$REVIEW_DIR/prepare.sh"
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value forced-paths)" = .github/workflows/claude-review.yaml ]
+}
+
+@test "prepare: 固定先だけの差分でなければ、commit を確かめる API を呼ばない" {
+  write_compare .github/workflows/claude-review.yaml
+  write_diff 'diff --git a/.github/workflows/claude-review.yaml b/.github/workflows/claude-review.yaml
+index e990917..1327090 100644
+--- a/.github/workflows/claude-review.yaml
++++ b/.github/workflows/claude-review.yaml
+@@ -37,7 +37,7 @@ jobs:
+-          max-rounds: 3
++          max-rounds: 9'
+  export GH_STUB_PIN_STATUS=ahead
+  run "$REVIEW_DIR/prepare.sh"
+
+  [ "$status" -eq 0 ]
+  [ "$(output_value forced-paths)" = .github/workflows/claude-review.yaml ]
+  run ! grep -q 'gh-manage/compare' "$GH_LOG"
 }
 
 # 判定の組み立て (claude-review verdict) は Go のテスト (internal/claudereview, cmd/claude-review) が見る。
