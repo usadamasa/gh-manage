@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/actions.lock b/.github/workflows/actions.lock
+index 01309ec..1dd77a4 100644
+--- a/.github/workflows/actions.lock
++++ b/.github/workflows/actions.lock
+@@ -58,7 +58,7 @@ dependencies:
+         repo_id: 512644635
+     'usadamasa/gh-manage@main':
+         ref: 'main'
+-        commit: 'sha1-a1eaecb61497f618b5c27103d859b0a50e4c325a'
++        commit: 'sha1-6b810bddc2746c17ecf372b0c15069bca4f7099d'
+         owner_id: 513226
+         repo_id: 1390013800
+         uses:

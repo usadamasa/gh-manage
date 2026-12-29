@@ -31,8 +31,14 @@
 //	    入力 (env): HAS_CLAUDE_TOKEN (true / false), ACTION_DIR (high-risk-paths.txt・self-paths.txt・prompt.md・schema.json のある場所),
 //	                GITHUB_OUTPUT (ここまで必須), COMPARE_FILE (compare API の応答。空なら取れなかった),
 //	                DIFF_FILE (差分の本文。空なら取れなかった), MAX_FILES (既定 300), MAX_DIFF_BYTES (既定 110000),
-//	                EXTRA_HIGH_RISK_PATHS, REVIEW_INSTRUCTIONS
+//	                EXTRA_HIGH_RISK_PATHS, REVIEW_INSTRUCTIONS,
+//	                PINS_VERIFIED (true なら、pins が出した commit が全て gh-manage の main に入っていると確かめてある)
 //	    終了コード: 0 は成功 (Claude を呼ばないときも 0)、1 はファイルを読み書きできないか、パターンや応答の形が合わない、2 は入力の誤り。
+//
+//	claude-review pins
+//	    差分が usadamasa/gh-manage の action の固定先を進めるだけなら、新しく固定する commit を 1 行ずつ標準出力へ出す。
+//	    そうでなければ何も出さない。入力 (env): DIFF_FILE (差分の本文。空なら取れなかった)
+//	    終了コード: 0 は成功 (何も出さないときも 0)、1 はファイルを読めない。
 package main
 
 import (
@@ -50,7 +56,7 @@ import (
 	"github.com/usadamasa/gh-manage/internal/claudereview"
 )
 
-const usage = "usage: claude-review match-paths <patterns-file>\n       claude-review verdict\n       claude-review comment\n       claude-review rounds\n       claude-review prepare\n"
+const usage = "usage: claude-review match-paths <patterns-file>\n       claude-review verdict\n       claude-review comment\n       claude-review rounds\n       claude-review prepare\n       claude-review pins\n"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr))
@@ -68,6 +74,8 @@ func run(args []string, getenv func(string) string, stdin io.Reader, stdout, std
 		return rounds(getenv, stderr)
 	case len(args) == 1 && args[0] == "prepare":
 		return prepare(getenv, stderr)
+	case len(args) == 1 && args[0] == "pins":
+		return pins(getenv, stdout, stderr)
 	}
 	_, _ = fmt.Fprint(stderr, usage)
 	return 2
@@ -294,6 +302,19 @@ func prepare(getenv func(string) string, stderr io.Writer) int {
 	return 0
 }
 
+func pins(getenv func(string) string, stdout, stderr io.Writer) int {
+	diff, _, err := readOptional(getenv("DIFF_FILE"))
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "pins: %v\n", err)
+		return 1
+	}
+	commits, _ := claudereview.PinCommits(diff)
+	for _, commit := range commits {
+		_, _ = fmt.Fprintln(stdout, commit)
+	}
+	return 0
+}
+
 // prepareInput は、環境変数から prepare の入力を作る。ファイルの中身と乱数は入れない。
 func prepareInput(getenv func(string) string) (claudereview.PrepareInput, error) {
 	for _, name := range []string{"HAS_CLAUDE_TOKEN", "ACTION_DIR", "GITHUB_OUTPUT"} {
@@ -305,6 +326,7 @@ func prepareInput(getenv func(string) string) (claudereview.PrepareInput, error)
 		HasClaudeToken:     getenv("HAS_CLAUDE_TOKEN") == "true",
 		ExtraHighRiskPaths: getenv("EXTRA_HIGH_RISK_PATHS"),
 		ReviewInstructions: getenv("REVIEW_INSTRUCTIONS"),
+		PinsVerified:       getenv("PINS_VERIFIED") == "true",
 	}
 	var err error
 	if in.MaxFiles, err = positiveInt(getenv, "MAX_FILES", 300); err != nil {
