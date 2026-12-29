@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.4](https://github.com/usadamasa/gh-manage/compare/v2026.1229.3...v2026.1229.4) - 2026-12-29
+
+### Features
+- claude-review: gh-manage の固定先だけの PR を low にする (commit の確認とバイナリの更新) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/269
+
 ## [v2026.1229.3](https://github.com/usadamasa/gh-manage/compare/v2026.1229.2...v2026.1229.3) - 2026-12-29
 
 ### Features
