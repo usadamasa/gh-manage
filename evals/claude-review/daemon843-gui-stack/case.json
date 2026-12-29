@@ -1,5 +1,5 @@
 {
-  "description": "agents-daemon#843。依存図の配置を変える、テスト付きの画面表示だけの変更。low が正解 (前の prompt は実行されるコードの挙動が変わるとして high にした)",
+  "description": "agents-daemon#843。依存図の配置を変える、テスト付きの画面表示の変更。変わる挙動ごとにテスト (stack.test.js、ui.test.js) があるので low を期待する。判定は回によって割れる",
   "repo": "usadamasa/agents-daemon",
   "base_sha": "00405d0f0094096287700829e6b910d321d142f5",
   "high_risk_paths": "^\\.claude-plugin/\n^hooks/[^./]+\\.(ts|tsx|sh|json)$\n^hooks/lib/\n^scripts/\n^\\.go-arch-lint\\.yml$\n^tsconfig\\.json$\n^ci/mod-types/\n^\\.tagpr$\n",
