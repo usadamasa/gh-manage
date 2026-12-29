@@ -16,6 +16,16 @@ main_path='repos/owner/repo/commits/main/check-runs?check_name=ci-status-check&f
 reviews_path='repos/owner/repo/pulls/7/reviews?per_page=100'
 files_path='repos/owner/repo/pulls/7/files?per_page=100'
 timeline_path='repos/owner/repo/issues/7/timeline?per_page=100'
+diff_path="repos/owner/repo/compare/$OLD_SHA...$SHA"
+PIN_COMMIT=6b810bddc2746c17ecf372b0c15069bca4f7099d
+pin_path="repos/usadamasa/gh-manage/compare/$PIN_COMMIT...main"
+
+# sweep.sh が呼ぶ claude-review は、action が Release から取る代わりに、この commit の cmd/claude-review をビルドして渡す
+setup_file() {
+  CLAUDE_REVIEW_BIN="$BATS_FILE_TMPDIR/claude-review"
+  (cd "$BATS_TEST_DIRNAME/.." && go build -o "$CLAUDE_REVIEW_BIN" ./cmd/claude-review)
+  export CLAUDE_REVIEW_BIN
+}
 
 setup() {
   TEST_TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/auto-merge-low-test.XXXXXX")
@@ -79,9 +89,9 @@ write_review() {
 
 # 条件を全て満たす PR (#7) の応答を作る
 eligible_pr() {
-  jq -n --arg sha "$SHA" '{number: 7, state: "open", draft: false, mergeable: true, changed_files: 1,
-    user: {login: "owner"}, labels: [{name: "risk: low"}],
-    head: {sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "main"}}' | stub "$pull_path"
+  jq -n --arg sha "$SHA" --arg base_sha "$OLD_SHA" '{number: 7, state: "open", draft: false, mergeable: true,
+    changed_files: 1, user: {login: "owner"}, labels: [{name: "risk: low"}],
+    head: {sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "main", sha: $base_sha}}' | stub "$pull_path"
   jq '[[.]]' "$(stub_file "$pull_path")" | stub "$list_path"
   jq -n '[{context: "claude-review", description: "risk: low (claude)", creator: {login: "github-actions[bot]"}}]' \
     | stub "$statuses_path"
@@ -238,6 +248,78 @@ assert_no_write() {
     sweep
     assert_stopped ".github/"
   done
+}
+
+# gh-manage の固定先だけを進める PR にする。差分の形の判定は Go のテストが見る。
+# ここでは、sweep.sh が差分を取り、新しい commit が gh-manage の main に入っているかを確かめることを見る。引数は compare の status
+pin_pr() {
+  edit "$pull_path" '.changed_files = 2'
+  jq -n '[[{filename: ".github/workflows/actions.lock"}, {filename: ".github/workflows/ci.yaml"}]]' | stub "$files_path"
+  printf '%s\n' \
+    'diff --git a/.github/workflows/actions.lock b/.github/workflows/actions.lock' \
+    'index 01309ec..1dd77a4 100644' \
+    '--- a/.github/workflows/actions.lock' \
+    '+++ b/.github/workflows/actions.lock' \
+    '@@ -58,7 +58,7 @@ dependencies:' \
+    "-    'usadamasa/gh-manage@v1':" \
+    "-        ref: 'v1'" \
+    "-        commit: 'sha1-a1eaecb61497f618b5c27103d859b0a50e4c325a'" \
+    "+    'usadamasa/gh-manage@v2':" \
+    "+        ref: 'v2'" \
+    "+        commit: 'sha1-$PIN_COMMIT'" \
+    'diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml' \
+    'index e990917..1327090 100644' \
+    '--- a/.github/workflows/ci.yaml' \
+    '+++ b/.github/workflows/ci.yaml' \
+    '@@ -37,7 +37,7 @@ jobs:' \
+    '-        uses: usadamasa/gh-manage/actions/setup-nix@v1' \
+    '+        uses: usadamasa/gh-manage/actions/setup-nix@v2' | stub "$diff_path"
+  jq -n --arg status "$1" '{status: $status}' | stub "$pin_path"
+}
+
+@test ".github/ に触れない PR では、差分を取らない" {
+  sweep
+  assert_selected
+  run ! grep -q 'compare' "$GH_LOG"
+}
+
+@test "gh-manage の固定先だけを進める PR は、commit が gh-manage の main に入っていれば選ぶ" {
+  local pin_status
+  for pin_status in ahead identical; do
+    eligible_pr
+    pin_pr "$pin_status"
+    sweep
+    assert_selected
+    grep -qxF "read-token|api -H Accept: application/vnd.github.diff $diff_path" "$GH_LOG"
+  done
+}
+
+@test "固定先の commit が gh-manage の main に入っていないか、確かめる API が失敗すれば選ばない" {
+  local pin_status
+  for pin_status in diverged behind; do
+    eligible_pr
+    pin_pr "$pin_status"
+    sweep
+    assert_stopped ".github/"
+  done
+  rm "$(stub_file "$pin_path")"
+  sweep
+  assert_stopped ".github/"
+}
+
+@test "固定先のほかの行も変える PR は、commit を確かめずに止める" {
+  pin_pr ahead
+  printf '%s\n' '@@ -50,1 +50,1 @@' '-    timeout-minutes: 10' '+    timeout-minutes: 99' >> "$(stub_file "$diff_path")"
+  sweep
+  assert_stopped ".github/"
+  run ! grep -q 'gh-manage/compare' "$GH_LOG"
+}
+
+@test ".github/ に触れる PR の差分を取れなければ、失敗にせずその PR を止める" {
+  pin_pr ahead
+  rm "$(stub_file "$diff_path")"
+  sweep
+  assert_stopped ".github/"
 }
 
 @test "変更ファイルの一覧が欠けていれば選ばない" {

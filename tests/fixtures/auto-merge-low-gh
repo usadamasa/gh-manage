@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # テスト用の gh。token と引数を GH_LOG へ 1 行で残し、読み取りの API には、パスの記号を _ に替えた名前のファイルを
-# GH_STUB_DIR から返す。ファイルが無い読み取りは API の失敗として exit 1 で終える。
+# GH_STUB_DIR から返す。--jq があれば、その式を通して返す。ファイルが無い読み取りは API の失敗として exit 1 で終える。
 set -euo pipefail
 
 printf '%s|%s\n' "${GH_TOKEN:-}" "$*" >> "$GH_LOG"
 
 path=""
+filter=""
+previous=""
 for arg in "$@"; do
   case "$arg" in
     repos/*) path=$arg ;;
   esac
+  if [ "$previous" = --jq ]; then
+    filter=$arg
+  fi
+  previous=$arg
 done
 
 case "$*" in
@@ -23,6 +29,10 @@ case "$*" in
   *)
     file="$GH_STUB_DIR/$(printf '%s' "$path" | tr -c 'A-Za-z0-9\n' '_').json"
     [ -f "$file" ] || { printf 'stub: no response for %s\n' "$path" >&2; exit 1; }
-    cat "$file"
+    if [ -n "$filter" ]; then
+      jq -r "$filter" "$file"
+    else
+      cat "$file"
+    fi
     ;;
 esac
