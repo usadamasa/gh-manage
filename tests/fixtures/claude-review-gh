@@ -10,6 +10,11 @@ case "$*" in
     [ -n "${GH_STUB_DIFF:-}" ] || { printf 'stub: diff unavailable\n' >&2; exit 1; }
     cat "$GH_STUB_DIFF"
     ;;
+  "api repos/usadamasa/gh-manage/compare/"*"...main --jq .status")
+    # 固定先の commit が gh-manage の main に入っているかの確認。GH_STUB_PIN_STATUS が空なら API の失敗
+    [ -n "${GH_STUB_PIN_STATUS:-}" ] || { printf 'stub: pin compare unavailable\n' >&2; exit 1; }
+    printf '%s\n' "$GH_STUB_PIN_STATUS"
+    ;;
   */compare/*)
     [ -n "${GH_STUB_COMPARE:-}" ] || { printf 'stub: compare unavailable\n' >&2; exit 1; }
     cat "$GH_STUB_COMPARE"
