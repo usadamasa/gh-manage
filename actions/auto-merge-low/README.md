@@ -14,7 +14,9 @@
 - そのレビューに must と should の指摘が無い
 - 判定の後にマージ先が変わっていない
 - 最新の commit と既定ブランチの `ci-status-check` が成功している
-- `.github/` に触れていない。PR が書き換えた workflow は、判定の status とレビューを偽れるため
+- `.github/` に触れていない。PR が書き換えた workflow は、判定の status とレビューを偽れるため。
+  例外は、差分の全体が gh-manage の action の固定先を進めるだけの PR (条件は [claude-review](../claude-review/README.md) の `low` と同じ)。
+  この action が、判定とは別に差分を取って確かめる。書き換わった workflow が動かすのは gh-manage の main の commit に限られる
 - ラベル `hold` が付いていない。見た目が変わる PR (`visual-paths`) では、判定の後に `hold` が外されている
 
 見た目が変わる `low` の PR には、この action が `hold` を付ける。画面を見て確かめた後に外すと、マージの対象になる。
@@ -28,6 +30,9 @@
 - allow の列挙で読める範囲を絞る: allow は許す側の規則で、範囲を狭めない
 - secret の無い環境で Claude を動かす: 判定の job に渡る secret は Claude 自身の OAuth トークンだけで、実行に要る
 - 乱数のような文字列を含む出力を捨てる: 短く分割した出力は通り、token の形を伏せる処理に足す効き目が小さい
+
+固定先だけの PR で確かめていないこと: `uses:` の ref が指す commit と、新しい固定先が前の固定先より新しいこと。
+ref と `actions.lock` の commit が合うことは、呼び出し側の CI の [verify-actions-lock](../verify-actions-lock/README.md) が見る。
 
 ## 止め方
 

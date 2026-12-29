@@ -31,10 +31,19 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    # gh-manage の固定先だけの PR を見分ける claude-review のバイナリを取る。token は渡さない
+    - id: bin
+      if: inputs.mode == 'on' || inputs.mode == 'dry-run'
+      shell: bash
+      env:
+        WORK_DIR: ${{ runner.temp }}/auto-merge-low
+      run: '"$GITHUB_ACTION_PATH/../claude-review/fetch-bin.sh"'
+
     - id: sweep
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
         MODE: ${{ inputs.mode }}
         REPO: ${{ github.repository }}
         AUTHOR: ${{ github.repository_owner }}

@@ -1,5 +1,6 @@
 # sweep.sh が集めた 1 本の PR の事実から、マージしてよいかを決める。
-# 入力: {pull, statuses, reviews, check_runs, files, timeline, main_check_runs} (ページは平らにしてある)
+# 入力: {pull, statuses, reviews, check_runs, files, timeline, main_check_runs, pins_verified} (ページは平らにしてある)
+#       pins_verified は、差分の全体が gh-manage の固定先の更新だけで、新しい commit が gh-manage の main に入っていれば true
 # 引数: $base (マージ先のブランチ), $visual_paths (見た目が変わるパスの正規表現。改行区切り)
 # 出力: {number, sha, action: "merge" | "hold" | "stop", reasons: [str]}。欠けた条件を全て reasons に並べる
 
@@ -45,7 +46,8 @@ def verdict:
     (if .check_runs | ci_passed then empty else "PR の CI が通っていない" end),
     (if .main_check_runs | ci_passed then empty else "\($base) の CI が通っていない" end),
     (if (.files | length) != $pull.changed_files then "変更ファイルの一覧を全て読めていない" else empty end),
-    (if any($paths[]; startswith(".github/")) then ".github/ に触れている" else empty end)
+    (if any($paths[]; startswith(".github/")) and .pins_verified != true
+      then ".github/ に触れていて、gh-manage の固定先の更新だけではない" else empty end)
   ] as $blockers
 | ($status_low and $review_low and ($base_changed | not)) as $low
 | {

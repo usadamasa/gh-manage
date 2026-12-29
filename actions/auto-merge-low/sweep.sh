@@ -6,6 +6,7 @@
 #
 # 入力 (env): MODE (on / dry-run。ほかの値では何もしない), REPO (owner/name), AUTHOR (対象の PR の作者), BASE (マージ先),
 #             VISUAL_PATHS (見た目が変わるパスの正規表現。改行区切り), WORK_DIR (絶対パス), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY
+#             CLAUDE_REVIEW_BIN (claude-review の fetch-bin.sh が置いたバイナリ。MODE が on か dry-run のときに要る)
 # 出力 (GITHUB_OUTPUT): merge-number, merge-sha (対象が無いとき、dry-run のときは空)
 set -euo pipefail
 
@@ -29,6 +30,8 @@ if [ "$MODE" != on ] && [ "$MODE" != dry-run ]; then
   exit 0
 fi
 
+: "${CLAUDE_REVIEW_BIN:?}"
+readonly REVIEW_DIR="$SCRIPT_DIR/../claude-review"
 mkdir -p "$WORK_DIR"
 
 # 全ページを読み、ページの配列を 1 つの配列にする
@@ -40,6 +43,16 @@ get_all() {
 get_check_runs() {
   gh api "repos/$REPO/commits/$1/check-runs?check_name=ci-status-check&filter=latest" > "$WORK_DIR/checks.json"
   jq '.check_runs' "$WORK_DIR/checks.json"
+}
+
+# .github/ に触れる PR の差分が、gh-manage の固定先を進めるだけかを出す (true / false)。引数は base と head の SHA。
+# 差分は調べた head の SHA に固定して取る。取れなければ false にし、その PR だけを止める
+pins_verified() {
+  if ! gh api -H 'Accept: application/vnd.github.diff' "repos/$REPO/compare/$1...$2" > "$WORK_DIR/pr.diff"; then
+    printf 'false\n'
+    return
+  fi
+  DIFF_FILE="$WORK_DIR/pr.diff" "$REVIEW_DIR/verify-pins.sh"
 }
 
 get_all "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" > "$WORK_DIR/pulls.json"
@@ -65,13 +78,18 @@ while IFS= read -r number; do
   get_all "repos/$REPO/pulls/$number/reviews?per_page=100" > "$WORK_DIR/reviews.json"
   get_all "repos/$REPO/pulls/$number/files?per_page=100" > "$WORK_DIR/files.json"
   get_all "repos/$REPO/issues/$number/timeline?per_page=100" > "$WORK_DIR/timeline.json"
+  pins=false
+  if jq -e 'any(.[]; .filename, (.previous_filename // empty) | startswith(".github/"))' "$WORK_DIR/files.json" > /dev/null; then
+    pins=$(pins_verified "$(jq -r '.base.sha' "$WORK_DIR/pull.json")" "$sha")
+  fi
 
   jq -n --slurpfile pull "$WORK_DIR/pull.json" --slurpfile statuses "$WORK_DIR/statuses.json" \
     --slurpfile reviews "$WORK_DIR/reviews.json" --slurpfile check_runs "$WORK_DIR/check-runs.json" \
     --slurpfile files "$WORK_DIR/files.json" --slurpfile timeline "$WORK_DIR/timeline.json" \
     --slurpfile main_check_runs "$WORK_DIR/main-check-runs.json" \
+    --argjson pins_verified "$pins" \
     '{pull: $pull[0], statuses: $statuses[0], reviews: $reviews[0], check_runs: $check_runs[0], files: $files[0],
-      timeline: $timeline[0], main_check_runs: $main_check_runs[0]}' > "$WORK_DIR/facts.json"
+      timeline: $timeline[0], main_check_runs: $main_check_runs[0], pins_verified: $pins_verified}' > "$WORK_DIR/facts.json"
   jq --arg base "$BASE" --arg visual_paths "$VISUAL_PATHS" -f "$SCRIPT_DIR/decide.jq" "$WORK_DIR/facts.json" \
     > "$WORK_DIR/decision.json"
 
