@@ -90,7 +90,7 @@ secrets:
 dependabot_secrets:
   DEPENDABOT_AUTOMERGE_TOKEN:
     from_env: DEPENDABOT_AUTOMERGE_TOKEN
-# 種類・優先度・epic の軸は全リポジトリで揃える。area: と tool のラベルは repo ごとに足す (merge の規則は README の「設定ファイル」)
+# 種類・優先度・epic・担当の軸は全リポジトリで揃える。area: と tool のラベルは repo ごとに足す (merge の規則は README の「設定ファイル」)
 labels:
   # 種類
   bug:
@@ -127,3 +127,7 @@ labels:
   "priority: low":
     color: "fbca04"
     description: "優先度: 低"
+  # 担当。種類とは別の軸で、付いた issue は保守のプロジェクト (keep the lights on) が受け持つ
+  ktlo:
+    color: "0e8a16"
+    description: "保守 (keep the lights on) の担当"
