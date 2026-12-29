@@ -8,8 +8,8 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
   PR の head は checkout も実行もしない。読ませる差分は 110,000 bytes まで (理由は [prepare.sh](prepare.sh))
 - Claude が読めるのは作業ディレクトリ (呼び出し側が checkout した base) だけで、Read・Grep・Glob に限る。
   `.git`・`/proc`・`/tmp`・`$RUNNER_TEMP` は名指しでも塞ぐ
-- リスクは変更の内容で決める。Claude が `low` にするのは、挙動が変わらない変更と、テスト付きの画面表示だけの変更のように
-  壊れても戻しやすい変更。基準は [prompt.md](prompt.md) の `risk` の節にある
+- リスクは変更の内容で決める。Claude が `low` にするのは、挙動が変わらない変更と、変わる挙動ごとにテストがあり、
+  認証・削除・外部への書き込み・依存・guard に触れず、revert で戻せるコードの変更。基準は [prompt.md](prompt.md) の `risk` の節にある
 - 実行されるファイルと設定 (高リスクパス、[high-risk-paths.txt](high-risk-paths.txt)) に触れたら、当たったパスを Claude に渡し、
   実行・権限・依存・配布の挙動が変わるかを確かめさせる。触れただけでは `high` にしない。
   hook や CI のファイルでも、コメントだけの変更なら `low` になりうる
