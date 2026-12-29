@@ -22,7 +22,6 @@ set -euo pipefail
 : "${REPO:?}" "${BASE_SHA:?}" "${HEAD_SHA:?}" "${HAS_CLAUDE_TOKEN:?}" "${WORK_DIR:?}" "${GITHUB_OUTPUT:?}"
 : "${CLAUDE_REVIEW_BIN:?}"
 readonly MAX_FILES=${MAX_FILES:-300}
-readonly PIN_REPO=usadamasa/gh-manage
 
 if [[ "$WORK_DIR" != /* ]]; then
   printf 'prepare: WORK_DIR must be absolute: %s\n' "$WORK_DIR" >&2
@@ -48,21 +47,8 @@ if gh api "$COMPARE_PATH" > "$WORK_DIR/compare.json"; then
 fi
 readonly compare_file diff_file
 
-# gh-manage の固定先を進めるだけの差分なら、新しい commit が全て gh-manage の main に入っているかを確かめる
-# (gh-manage は public で、fork の commit も usadamasa/gh-manage@<sha> で引けるため)。
-# compare の status が ahead か identical なら、main はその commit を含む。API の失敗は、確かめられなかったものとして扱う
-pin_commits=$(env -u GH_TOKEN -u GITHUB_TOKEN DIFF_FILE="$diff_file" "$CLAUDE_REVIEW_BIN" pins)
-readonly pin_commits
-pins_verified=false
-if [[ -n "$pin_commits" ]]; then
-  pins_verified=true
-  while IFS= read -r commit; do
-    pin_status=$(gh api "repos/$PIN_REPO/compare/$commit...main" --jq .status) || pin_status=unavailable
-    if [[ "$pin_status" != ahead && "$pin_status" != identical ]]; then
-      pins_verified=false
-    fi
-  done <<< "$pin_commits"
-fi
+# gh-manage の固定先を進めるだけの差分で、新しい commit が全て gh-manage の main に入っているか
+pins_verified=$(DIFF_FILE="$diff_file" "$SCRIPT_DIR/verify-pins.sh")
 readonly pins_verified
 
 env -u GH_TOKEN -u GITHUB_TOKEN COMPARE_FILE="$compare_file" DIFF_FILE="$diff_file" ACTION_DIR="$SCRIPT_DIR" \
