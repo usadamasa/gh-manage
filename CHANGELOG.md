@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.2](https://github.com/usadamasa/gh-manage/compare/v2026.1229.1...v2026.1229.2) - 2026-12-29
+
+### Features
+- feat: low にできる変更の決まりを 1 つにまとめ、画面表示の例外を統合する by @usadamasa in https://github.com/usadamasa/gh-manage/pull/255
+
 ## [v2026.1229.1](https://github.com/usadamasa/gh-manage/compare/v2026.1229.0...v2026.1229.1) - 2026-12-29
 
 ### Refactoring
