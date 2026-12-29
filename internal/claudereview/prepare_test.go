@@ -325,7 +325,7 @@ func TestPrepareSkips(t *testing.T) {
 	t.Run("JSON にした prompt の大きさは、上限ちょうどなら通し、1 byte 超えるなら止める", func(t *testing.T) {
 		in := prepareInput(t, "", "README.md")
 		in.PromptTemplate, in.MaxDiffBytes = "p", 200000
-		fixed := promptJSONBytes(buildPrompt(in, ""))
+		fixed := promptJSONBytes(buildPrompt(in, "", false))
 		in.Diff = []byte(strings.Repeat("a", maxPromptJSONBytes-fixed))
 		if p := prepared(t, in); !p.CallClaude {
 			t.Errorf("上限ちょうどで止めた: %q", p.SkipReason)

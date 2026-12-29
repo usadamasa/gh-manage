@@ -185,7 +185,7 @@ func TestPrepareLiftsSelfPathsForVerifiedPins(t *testing.T) {
 				t.Errorf("high-risk = %q", p.HighRiskPaths)
 			}
 			// 差分の中の文字列は数えない
-			instructions, _, _ := strings.Cut(p.Prompt, "<high-risk-paths-"+testNonce+">")
+			instructions := p.Prompt[:strings.LastIndex(p.Prompt, "\n<high-risk-paths-"+testNonce+">\n")]
 			if got := strings.Contains(instructions, heading); got != tt.wantNote {
 				t.Errorf("prompt の節 = %v, want %v", got, tt.wantNote)
 			}

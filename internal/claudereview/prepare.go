@@ -80,7 +80,12 @@ func Prepare(in PrepareInput) (Prepared, error) {
 		return Prepared{}, fmt.Errorf("self paths: %w", err)
 	}
 	out.HighRiskPaths = strings.Join(highRisk.Match(names), "\n")
-	out.ForcedPaths = strings.Join(self.Match(names), "\n")
+	// 確かめた gh-manage の固定先だけの差分は、claude-review の workflow の `uses:` を変えていても、自己変更パスで固定しない
+	_, pinOnly := PinCommits(in.Diff)
+	pinOnly = pinOnly && in.DiffRead && in.PinsVerified
+	if !pinOnly {
+		out.ForcedPaths = strings.Join(self.Match(names), "\n")
+	}
 
 	if len(files) >= in.MaxFiles {
 		return skip(fmt.Sprintf("変更ファイルが %d 件で、compare API の一覧が上限 %d 件で切れうる", len(files), in.MaxFiles))
@@ -95,7 +100,7 @@ func Prepare(in PrepareInput) (Prepared, error) {
 		return skip("secret CLAUDE_CODE_OAUTH_TOKEN が未設定で、Claude を呼べない")
 	}
 
-	prompt := buildPrompt(in, out.HighRiskPaths)
+	prompt := buildPrompt(in, out.HighRiskPaths, pinOnly)
 	if size := promptJSONBytes(prompt); size > maxPromptJSONBytes {
 		return skip(fmt.Sprintf("prompt が JSON にすると %d bytes で、環境変数で渡せる上限 %d bytes を超える (差分は %d bytes)",
 			size, maxPromptJSONBytes, len(in.Diff)))
@@ -138,12 +143,16 @@ func changedPaths(files []any) (string, error) {
 // buildPrompt は、prompt.md に、リポジトリ固有の指示、当たった高リスクパス、差分を足す。
 // 差分と、PR の側が決められるファイル名の一覧は、run ごとに乱数の名前 (128 bit) を付けた <diff-...> と
 // <high-risk-paths-...> の要素に入れる。PR の側は名前を当てられないので、要素を閉じて続きを指示として読ませることはできない。
-func buildPrompt(in PrepareInput, highRiskPaths string) string {
+// pinOnly なら、確かめた gh-manage の固定先だけの差分だと伝える節を足す。
+func buildPrompt(in PrepareInput, highRiskPaths string, pinOnly bool) string {
 	tag, pathsTag := "diff-"+in.Nonce, "high-risk-paths-"+in.Nonce
 	prompt := strings.NewReplacer("<diff>", "<"+tag+">", "<high-risk-paths>", "<"+pathsTag+">").Replace(in.PromptTemplate)
 	prompt = strings.TrimRight(prompt, "\n")
 	if in.ReviewInstructions != "" {
 		prompt += "\n\n## このリポジトリ固有の指示\n\n" + in.ReviewInstructions
+	}
+	if pinOnly {
+		prompt += "\n\n" + pinSection
 	}
 	if highRiskPaths == "" {
 		highRiskPaths = "なし"
