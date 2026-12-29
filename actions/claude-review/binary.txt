@@ -2,6 +2,6 @@
 # 版は gh-manage の Release のタグで、sha256 はその Release の claude-review-checksums.txt と同じ値。
 # action の script は、ここで固定した版のバイナリを使う。同じ commit の cmd/claude-review ではない。
 # Go の判定を変えたら、その変更が入った Release が出た後に `scripts/pin-claude-review.sh <タグ>` でここを上げる。
-version v2026.1228.20
-linux-amd64 5aef33b4dc8fb5fe0ed9d93aa30de470de5b470abbed365f4f1e0fa568d0ae60
-linux-arm64 74d1addde7f0c870adeeaf3f2c17b3a02ad5d9ae8050d05236634024e6003d3d
+version v2026.1228.22
+linux-amd64 441ec60c75a33adfb933295ed381992b7b4a8a3c7a272c9e18de2924f70a6511
+linux-arm64 a084ecf30805a26734ea0f3aba3487007d328398a8c34ebae1f670bd73fa88e0
