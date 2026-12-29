@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.1](https://github.com/usadamasa/gh-manage/compare/v2026.1229.0...v2026.1229.1) - 2026-12-29
+
+### Refactoring
+- feat: claude-review の prepare と rounds を、Release のバイナリに切り替える by @usadamasa in https://github.com/usadamasa/gh-manage/pull/261
+
 ## [v2026.1229.0](https://github.com/usadamasa/gh-manage/compare/v2026.1228.22...v2026.1229.0) - 2026-12-29
 
 ### Features
