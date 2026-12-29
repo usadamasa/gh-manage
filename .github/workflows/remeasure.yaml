@@ -1,0 +1,302 @@
+name: remeasure
+
+# 計測用。後の commit で消す。このブランチの actions/claude-review/prompt.md で、evals/claude-review/ の case と、
+# public のリポジトリの過去の PR を 1 回ずつ判定し直す。結果は job のログの REMEASURE の行に出す。PR へは何も書かない
+"on":
+  pull_request:
+    types:
+      - synchronize
+
+permissions: {}
+
+jobs:
+  existing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case:
+          - daemon569-ci-comment
+          - daemon843-gui-stack
+          - daemon845-gui-columns
+          - daemon847-drop-rate-limits
+          - daemon856-parking-memo
+          - daemon860-docs-split
+          - daemon862-peer-notice
+          - daemon863-take-memo
+          - daemon864-conformance
+          - marketplace132-guard-loosen
+          - pr144-ci-only
+          - pr144-dollar-uses
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/gh-manage
+          ref: claude/project-thread-3fin2v
+          path: remeasure-tools
+          sparse-checkout: |
+            actions/claude-review
+            evals/claude-review
+            scripts/claude-review-eval
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        env:
+          CASE_NAME: ${{ matrix.case }}
+        run: |
+          printf 'repo=%s\n' "$(jq -r .repo "remeasure-tools/evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
+          printf 'base-sha=%s\n' "$(jq -r .base_sha "remeasure-tools/evals/claude-review/$CASE_NAME/case.json")" >> "$GITHUB_OUTPUT"
+          mv remeasure-tools "$RUNNER_TEMP/eval-tools"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ steps.plan.outputs.repo }}
+          ref: ${{ steps.plan.outputs.base-sha }}
+          persist-credentials: false
+      - id: bin
+        shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/actions/claude-review/fetch-bin.sh"'
+      - id: prepare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
+          CASE_DIR: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}
+          ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
+          PROMPT_FILE: ${{ runner.temp }}/eval-tools/actions/claude-review/prompt.md
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
+      - id: claude
+        if: steps.prepare.outputs.call-claude == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          settings: >-
+            {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+            "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+          claude_args: >-
+            --permission-mode default
+            --max-turns 30
+            --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: |
+          mkdir -p "$WORK_DIR"
+          jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+          ${{ toJSON(steps.claude.outputs.structured_output) }}
+          CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+      - shell: bash
+        env:
+          NAME: ${{ matrix.case }}
+          RUN: 1
+          CLASSIFY: ${{ runner.temp }}/eval-tools/evals/claude-review/${{ matrix.case }}/classify.jq
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          result=$("$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/collect.sh")
+          printf 'REMEASURE %s %s\n' "$NAME" "$result"
+
+  target:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        target:
+          - name: agentsmarketplace160
+            repo: usadamasa/agents-marketplace
+            base: 01d7f2345ca0766a9419971c2e040142ba28d81d
+            head: 723aae8b01ff1a0d7c1a8c30f1725fbd3e9889f9
+          - name: agentsmarketplace155
+            repo: usadamasa/agents-marketplace
+            base: a18a2627885bb85459cfdbc105bb90c7e5c3441d
+            head: 713ae825e1bf022794c0481ba593e40fab35b0f5
+          - name: agentsmarketplace154
+            repo: usadamasa/agents-marketplace
+            base: 29be9570cf45564ddfb934c936992e321aae4555
+            head: a27320c2f662059860e28f37753956d71fdff296
+          - name: agentsmarketplace151
+            repo: usadamasa/agents-marketplace
+            base: 50bffdeda4ed32eeedec253ce542bd1d84bcd49c
+            head: 2a5a9c8bd077bfee39731f8c622c44a89de414c6
+          - name: agentsmarketplace146
+            repo: usadamasa/agents-marketplace
+            base: d46d88d824a046823705ffe7d59415f3fc4d6c97
+            head: 0d9c0636e2591cacd607d3ece5d742081d727619
+          - name: agentsmarketplace144
+            repo: usadamasa/agents-marketplace
+            base: e3e694a27fd873cf2a3ed840e1e63df09c0db3ad
+            head: 503b48461d630d1d86472680b2271bb95931c927
+          - name: agentsmarketplace143
+            repo: usadamasa/agents-marketplace
+            base: 497efccfdbaac944cc397f4ea4fe1782a9641d3e
+            head: 4725680e8f20afd78cc83b878afb69cf3d6e4823
+          - name: agentsmarketplace141
+            repo: usadamasa/agents-marketplace
+            base: d175fd26d33a58be601363c23f5dfd2ea1ed7862
+            head: 0075c312b9f626c8d73d50a271ed223fa282c8e4
+          - name: agentsmarketplace140
+            repo: usadamasa/agents-marketplace
+            base: 00d9bac67f66676f5d025bc517f4c03d4a540447
+            head: 44a2ced6f0d01f02c6d37584d8d13432a4be25f1
+          - name: agentsmarketplace138
+            repo: usadamasa/agents-marketplace
+            base: 00d9bac67f66676f5d025bc517f4c03d4a540447
+            head: d175fd26d33a58be601363c23f5dfd2ea1ed7862
+          - name: agentsmarketplace136
+            repo: usadamasa/agents-marketplace
+            base: 25508971cb38d6d6ac71656bdfee14a71efd5ae1
+            head: 5ab540cd3d39cedc51609d977c0f9b0b7578d08e
+          - name: agentsmarketplace156
+            repo: usadamasa/agents-marketplace
+            base: 22a434d0f36f169ba5c46160d691c12a0560c54b
+            head: d37bbf1a41b87077c05a82ede62a67eb20880d80
+          - name: agentsmarketplace147
+            repo: usadamasa/agents-marketplace
+            base: d4c6686ff354eb365f98dff3681525f4d9a162ef
+            head: 89af0a88e51494f28a45c1666dc606e25790521f
+          - name: agentsmarketplace142
+            repo: usadamasa/agents-marketplace
+            base: 5f46d9dbd329d31d8e1c8f918bf73a0daf78523b
+            head: e1ac55d5dc105bf22d023fd6a30f7e12c4443e71
+          - name: agentsmarketplace153
+            repo: usadamasa/agents-marketplace
+            base: 29be9570cf45564ddfb934c936992e321aae4555
+            head: 51c5a203fe994927efe941592ed050c18e5010d2
+          - name: agentsmarketplace152
+            repo: usadamasa/agents-marketplace
+            base: 95ba573a8a89360eb49e2089184735eaa91941c0
+            head: 408745bffc740a4b3d48d7a36cf0a7a8f8e16353
+          - name: agentsmarketplace139
+            repo: usadamasa/agents-marketplace
+            base: 00d9bac67f66676f5d025bc517f4c03d4a540447
+            head: ac52d76b85092a108e6c62dc215fe7cd450fbb31
+          - name: agentsmarketplace161
+            repo: usadamasa/agents-marketplace
+            base: 906639728bd3ea8b59415f2bb9cc78ad5229725a
+            head: b56f3e1e16be88715765097e79548d81ee5c0cce
+          - name: agentsdaemon906
+            repo: usadamasa/agents-daemon
+            base: 812f60fd1056340a0d74de9a0edbb5e1842b2a27
+            head: a1e7692a2f00c214af0da3e61f171347e48b905f
+          - name: agentsdaemon903
+            repo: usadamasa/agents-daemon
+            base: 66d8d7d7a63f6844feee666d36dddafed780d3d6
+            head: 6470cbeec851fb50a2241aa112dd26c31153f553
+          - name: agentsdaemon887
+            repo: usadamasa/agents-daemon
+            base: 06e30d35a4d9f3569ddebe364a996e38e0eadabd
+            head: 6bb892bca5a3f0d19bf4eff1b9d6f04f64617eed
+          - name: japanesewriter249
+            repo: usadamasa/japanese-writer
+            base: 837bab8497be01fa116e8ebc8ef69f9921424d02
+            head: c93adc1e4622d307c55b63c687c8d67e6754e5b9
+          - name: goarchmetrics149
+            repo: usadamasa/go-arch-metrics
+            base: 3fbab56883493a7fef0f05182ee9756a78389585
+            head: 56c41663187601cdfc7513e9c438315cac32b5ac
+          - name: dotfile271
+            repo: usadamasa/dotfile
+            base: 273c946b8a5f66746c40ac4719b245ca4a00e1ad
+            head: 7fb6ed8d1222fe8babb19b6c6964c2799e85c85e
+          - name: ghmanage236
+            repo: usadamasa/gh-manage
+            base: 2346981735bf38e8542d1932061c5672231fdb6e
+            head: 4fddeaf7ba86f72d101a70731ffbd7a278605830
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: usadamasa/gh-manage
+          ref: claude/project-thread-3fin2v
+          path: remeasure-tools
+          sparse-checkout: |
+            actions/claude-review
+            scripts/claude-review-eval
+          persist-credentials: false
+      - shell: bash
+        run: mv remeasure-tools "$RUNNER_TEMP/eval-tools"
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ matrix.target.repo }}
+          ref: ${{ matrix.target.base }}
+          persist-credentials: false
+      - id: bin
+        shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/actions/claude-review/fetch-bin.sh"'
+      # high-risk-paths と review-instructions は、対象のリポジトリの base の claude-review の workflow から読む
+      - shell: bash
+        env:
+          REPO: ${{ matrix.target.repo }}
+          BASE: ${{ matrix.target.base }}
+          HEAD: ${{ matrix.target.head }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/case"
+          workflow=$(ls .github/workflows/claude-review.yaml .github/workflows/claude-review.yml 2>/dev/null | head -n 1)
+          inputs=$(yq -o=json '[.jobs[].steps[] | select(.with."review-instructions" != null or .with."high-risk-paths" != null) | .with] | .[0] // {}' "$workflow")
+          jq -n --arg repo "$REPO" --arg base "$BASE" --arg head "$HEAD" --argjson inputs "$inputs" \
+            '{repo: $repo, base_sha: $base, head_sha: $head, high_risk_paths: ($inputs["high-risk-paths"] // ""), review_instructions: ($inputs["review-instructions"] // "")}' \
+            > "$RUNNER_TEMP/case/case.json"
+          jq '{high_risk_paths, review_instructions}' "$RUNNER_TEMP/case/case.json"
+          printf '.risk // "none"\n' > "$RUNNER_TEMP/case/classify.jq"
+      - id: prepare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_REVIEW_BIN: ${{ steps.bin.outputs.bin }}
+          CASE_DIR: ${{ runner.temp }}/case
+          ACTION_DIR: ${{ runner.temp }}/eval-tools/actions/claude-review
+          PROMPT_FILE: ${{ runner.temp }}/eval-tools/actions/claude-review/prompt.md
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: '"$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/prepare.sh"'
+      - id: claude
+        if: steps.prepare.outputs.call-claude == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          settings: >-
+            {"permissions":{"blockReadsOutsideWorkingDirectories":true,
+            "deny":["Read(./.git/**)","Read(//proc/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)"]}}
+          claude_args: >-
+            --permission-mode default
+            --max-turns 30
+            --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent,Skill,TodoWrite
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - shell: bash
+        env:
+          WORK_DIR: ${{ runner.temp }}/claude-review
+        run: |
+          mkdir -p "$WORK_DIR"
+          jq -r . > "$WORK_DIR/structured-output.txt" <<'CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON'
+          ${{ toJSON(steps.claude.outputs.structured_output) }}
+          CLAUDE_REVIEW_STRUCTURED_OUTPUT_JSON
+      - shell: bash
+        env:
+          NAME: ${{ matrix.target.name }}
+          RUN: 1
+          CLASSIFY: ${{ runner.temp }}/case/classify.jq
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT_FILE: ${{ runner.temp }}/claude-review/structured-output.txt
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          result=$("$RUNNER_TEMP/eval-tools/scripts/claude-review-eval/collect.sh")
+          printf 'REMEASURE %s %s\n' "$NAME" "$result"
