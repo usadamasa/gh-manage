@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.0](https://github.com/usadamasa/gh-manage/compare/v2026.1228.22...v2026.1229.0) - 2026-12-29
+
+### Features
+- ktlo のラベルを全リポジトリへ足す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/263
+
 ## [v2026.1228.22](https://github.com/usadamasa/gh-manage/compare/v2026.1228.21...v2026.1228.22) - 2026-12-28
 
 ### Refactoring
