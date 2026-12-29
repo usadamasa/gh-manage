@@ -1,0 +1,149 @@
+diff --git a/.github/workflows/actions.lock b/.github/workflows/actions.lock
+index 2238875..4da29ab 100644
+--- a/.github/workflows/actions.lock
++++ b/.github/workflows/actions.lock
+@@ -8,10 +8,10 @@ workflows:
+     '.github/workflows/ci.yaml':
+         - 'actions/checkout@v7.0.1'
+         - 'actions/upload-artifact@v7.0.2'
+-        - 'usadamasa/gh-manage@v2026.1228.2'
++        - 'usadamasa/gh-manage@v2026.1229.2'
+     '.github/workflows/claude-review.yaml':
+         - 'actions/checkout@v7.0.1'
+-        - 'usadamasa/gh-manage@v2026.1228.2'
++        - 'usadamasa/gh-manage@v2026.1229.2'
+     '.github/workflows/dependabot-auto-merge.yaml':
+         - 'dependabot/fetch-metadata@v3.1.0'
+     '.github/workflows/pr-labels.yaml': []
+@@ -22,10 +22,10 @@ workflows:
+     '.github/workflows/update-x509roots.yaml':
+         - 'actions/checkout@v7.0.1'
+         - 'actions/create-github-app-token@v3.5.0'
+-        - 'usadamasa/gh-manage@v2026.1228.2'
++        - 'usadamasa/gh-manage@v2026.1229.2'
+     '.github/workflows/vulncheck.yaml':
+         - 'actions/checkout@v7.0.1'
+-        - 'usadamasa/gh-manage@v2026.1228.2'
++        - 'usadamasa/gh-manage@v2026.1229.2'
+ dependencies:
+     'actions/checkout@v7.0.1':
+         ref: 'v7.0.1'
+@@ -79,9 +79,9 @@ dependencies:
+         commit: 'sha1-73186501bab29a71f1a712b7b2268ee84ba29ed4'
+         owner_id: 177122
+         repo_id: 524603982
+-    'usadamasa/gh-manage@v2026.1228.2':
+-        ref: 'v2026.1228.2'
+-        commit: 'sha1-c82920b8601b3c745d91c541d32eb911123308e3'
++    'usadamasa/gh-manage@v2026.1229.2':
++        ref: 'v2026.1229.2'
++        commit: 'sha1-6b810bddc2746c17ecf372b0c15069bca4f7099d'
+         owner_id: 513226
+         repo_id: 1390013800
+         uses:
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index 27b629a..1c4f1e1 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -26,7 +26,7 @@ jobs:
+     steps:
+       - uses: actions/checkout@v7.0.1
+ 
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 
+@@ -51,7 +51,7 @@ jobs:
+         with:
+           fetch-depth: 0
+ 
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 
+@@ -64,7 +64,7 @@ jobs:
+     steps:
+       - uses: actions/checkout@v7.0.1
+ 
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 
+@@ -79,7 +79,7 @@ jobs:
+       - uses: actions/checkout@v7.0.1
+ 
+       # smoke は devShell の go と lint ツールを PATH に要るので devShell も入れる
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 
+@@ -112,7 +112,7 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v7.0.1
+-      - uses: usadamasa/gh-manage/actions/verify-actions-lock@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/verify-actions-lock@v2026.1229.2
+ 
+   ci-status-check:
+     needs:
+diff --git a/.github/workflows/claude-review.yaml b/.github/workflows/claude-review.yaml
+index e990917..1327090 100644
+--- a/.github/workflows/claude-review.yaml
++++ b/.github/workflows/claude-review.yaml
+@@ -37,7 +37,7 @@ jobs:
+         with:
+           persist-credentials: false
+       - id: review
+-        uses: usadamasa/gh-manage/actions/claude-review@v2026.1228.2
++        uses: usadamasa/gh-manage/actions/claude-review@v2026.1229.2
+         with:
+           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+           high-risk-paths: |
+@@ -66,6 +66,6 @@ jobs:
+       pull-requests: write
+       statuses: write
+     steps:
+-      - uses: usadamasa/gh-manage/actions/claude-review-post@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/claude-review-post@v2026.1229.2
+         with:
+           verdict: ${{ needs.judge.outputs.verdict }}
+diff --git a/.github/workflows/pr-labels.yaml b/.github/workflows/pr-labels.yaml
+index 5816f67..6ae616c 100644
+--- a/.github/workflows/pr-labels.yaml
++++ b/.github/workflows/pr-labels.yaml
+@@ -14,4 +14,4 @@ jobs:
+       contents: read
+       issues: read
+       pull-requests: write
+-    uses: usadamasa/gh-manage/.github/workflows/sync-pr-labels.yaml@v2026.1228.2
++    uses: usadamasa/gh-manage/.github/workflows/sync-pr-labels.yaml@v2026.1229.2
+diff --git a/.github/workflows/update-x509roots.yaml b/.github/workflows/update-x509roots.yaml
+index 1c8be33..be25322 100644
+--- a/.github/workflows/update-x509roots.yaml
++++ b/.github/workflows/update-x509roots.yaml
+@@ -23,7 +23,7 @@ jobs:
+         with:
+           persist-credentials: false
+ 
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 
+diff --git a/.github/workflows/vulncheck.yaml b/.github/workflows/vulncheck.yaml
+index 5ff9814..dd049ce 100644
+--- a/.github/workflows/vulncheck.yaml
++++ b/.github/workflows/vulncheck.yaml
+@@ -18,7 +18,7 @@ jobs:
+     steps:
+       - uses: actions/checkout@v7.0.1
+ 
+-      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1228.2
++      - uses: usadamasa/gh-manage/actions/setup-nix@v2026.1229.2
+         with:
+           cache: false
+ 

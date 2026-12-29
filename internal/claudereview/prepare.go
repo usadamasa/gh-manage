@@ -32,6 +32,7 @@ type PrepareInput struct {
 	ReviewInstructions string // prompt に足す、リポジトリ固有の指示
 	Schema             []byte // schema.json の中身
 	Nonce              string // 囲いの名前に付ける乱数。run ごとに変える
+	PinsVerified       bool   // PinCommits が返した commit が全て gh-manage の main に入っていると、呼び出し側が確かめた
 }
 
 // Prepared は、prepare の出力。Claude を呼べない理由は SkipReason に書く。
