@@ -17,6 +17,9 @@ PR の差分を Claude にコードレビューさせ、要約・指摘・リス
   token が無い、差分が大きすぎる、Claude が失敗したときは `high` (`source: error`)
 - claude-review 自身の判定を決めるファイル (自己変更パス、[self-paths.txt](self-paths.txt)) を変える PR だけは、
   Claude の判定にかかわらず `high` に固定する (`source: path`)
+- gh-manage の action の固定先を進めるだけの PR は `low` にできる。条件は、変わる行が `uses: usadamasa/gh-manage/...@<ref>` と
+  `actions.lock` の gh-manage の固定先だけで、新しい commit が gh-manage の main に入っていること。
+  このときは自己変更パス (`claude-review.yaml` の `uses:`) でも固定しない。ほかの action の固定先が混ざる PR は `high` のまま
 - 1 つの PR で `max-rounds` 回 (既定 3) レビューした後は、ラベルを付け直しても Claude を呼ばない (`source: limit`、`high`)。
   下の「回数の上限」
 - 結果は計測用で、どこもゲートしない (approve も request changes もせず、status は常に `success`)
