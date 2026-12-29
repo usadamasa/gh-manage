@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1229.3](https://github.com/usadamasa/gh-manage/compare/v2026.1229.2...v2026.1229.3) - 2026-12-29
+
+### Features
+- claude-review: gh-manage の固定先だけの差分を見分ける (low にする土台) by @usadamasa in https://github.com/usadamasa/gh-manage/pull/267
+
 ## [v2026.1229.2](https://github.com/usadamasa/gh-manage/compare/v2026.1229.1...v2026.1229.2) - 2026-12-29
 
 ### Features
