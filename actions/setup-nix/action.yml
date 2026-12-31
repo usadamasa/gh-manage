@@ -44,10 +44,20 @@ runs:
 
     # flake の入力 (nixpkgs の source など) を tarball の cache へ置く。先に置かないと、nix develop が同じ入力を
     # binary cache から store へ展開する。nixpkgs はファイルの数が多く、macOS ではこの展開に 20〜30 秒かかる。
-    # substitute を切るのは、この command にも binary cache から取らせないため
+    # substitute を切るのは、この command にも binary cache から取らせないため。
+    # 打ち直すのは、cache-nix-action が store の DB を差し替えた直後に daemon への接続が切れることがあるため
+    # (cannot open connection to remote store 'daemon': Connection reset by peer)
     - name: Fetch flake inputs
       shell: bash
-      run: nix flake prefetch-inputs --option substitute false
+      run: |
+        for attempt in 1 2 3; do
+          if nix flake prefetch-inputs --option substitute false; then
+            exit 0
+          fi
+          echo "::notice::nix flake prefetch-inputs が失敗した (${attempt}/3 回目)"
+          sleep 2
+        done
+        exit 1
 
     # devShell の PATH と env を GITHUB_PATH / GITHUB_ENV に書くので、以後の step は素で動く。
     # --profile は devShell を GC root にして、保存前の GC で消えないようにする

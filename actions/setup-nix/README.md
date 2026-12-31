@@ -36,6 +36,9 @@ nixpkgs はファイルの数が多く、この展開が macOS の runner で 21
 先に取ると macOS で 10〜13 秒、Linux で 3 秒ほどになり、評価は lazy trees で tarball の cache から読む。
 nix store の cache を戻した job でも source は GC で消えているので、`cache` の値によらず効く。
 
+失敗したら 2 秒おいて 3 回まで打ち直し、失敗した回は notice に出す。
+cache を戻した直後は daemon への接続が切れることがある (`Connection reset by peer`)。
+
 ## Nix store の cache
 
 `nix-community/cache-nix-action` で `/nix/store` を GitHub Actions の cache に載せ、
