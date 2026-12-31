@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1231.0](https://github.com/usadamasa/gh-manage/compare/v2026.1229.6...v2026.1231.0) - 2026-12-31
+
+### Bug Fixes
+- setup-nix: flake の入力の取得を 3 回まで打ち直す by @usadamasa in https://github.com/usadamasa/gh-manage/pull/275
+
 ## [v2026.1229.6](https://github.com/usadamasa/gh-manage/compare/v2026.1229.5...v2026.1229.6) - 2026-12-29
 
 ### Features
