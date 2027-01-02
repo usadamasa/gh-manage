@@ -46,6 +46,9 @@ labels:
   github_actions:
     color: "000000"
     description: "Pull requests that update GitHub Actions code"
+  nix:
+    color: "3E6399"
+    description: "Pull requests that update nix code"
   # PR に付けると claude-code-action のレビューが動き、レビューを書いた後に workflow が外す
   claude-review:
     color: "0e8a16"
