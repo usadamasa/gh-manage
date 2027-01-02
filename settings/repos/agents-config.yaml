@@ -13,8 +13,8 @@ secrets:
   CLAUDE_CODE_OAUTH_TOKEN:
     from_env: CLAUDE_CODE_OAUTH_TOKEN
 variables:
-  # 自動マージのスイッチ (actions/auto-merge-low/README.md)。dry-run では結果を書き出すだけになる
-  AUTO_MERGE_LOW: dry-run
+  # 自動マージのスイッチ (actions/auto-merge-low/README.md)。on でマージし、dry-run では結果を書き出すだけになる
+  AUTO_MERGE_LOW: "on"
 labels:
   claude-review:
     color: "0e8a16"
