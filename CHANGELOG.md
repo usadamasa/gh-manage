@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2027.0102.0](https://github.com/usadamasa/gh-manage/compare/v2026.1231.0...v2027.0102.0) - 2027-01-02
+
+### Features
+- feat(claude-review): CI が突き合わせる checksum の値の更新を配布の変更に数えない by @usadamasa in https://github.com/usadamasa/gh-manage/pull/277
+
 ## [v2026.1231.0](https://github.com/usadamasa/gh-manage/compare/v2026.1229.6...v2026.1231.0) - 2026-12-31
 
 ### Bug Fixes
