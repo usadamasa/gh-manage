@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2027.0102.2](https://github.com/usadamasa/gh-manage/compare/v2027.0102.1...v2027.0102.2) - 2027-01-02
+
+### Other
+- chore(settings): Dependabot が作るラベルを宣言して apply で消えないようにする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/281
+
 ## [v2027.0102.1](https://github.com/usadamasa/gh-manage/compare/v2027.0102.0...v2027.0102.1) - 2027-01-02
 
 ### Other
