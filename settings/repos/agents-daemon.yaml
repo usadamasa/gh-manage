@@ -65,6 +65,12 @@ labels:
   github_actions:
     color: "000000"
     description: "Pull requests that update GitHub Actions code"
+  go:
+    color: "16e2e2"
+    description: "Pull requests that update go code"
+  javascript:
+    color: "168700"
+    description: "Pull requests that update javascript code"
   nix:
     color: "3E6399"
     description: "Pull requests that update nix code"
