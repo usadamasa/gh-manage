@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2027.0102.1](https://github.com/usadamasa/gh-manage/compare/v2027.0102.0...v2027.0102.1) - 2027-01-02
+
+### Other
+- chore(settings): 残り 7 リポジトリの AUTO_MERGE_LOW を on にする by @usadamasa in https://github.com/usadamasa/gh-manage/pull/279
+
 ## [v2027.0102.0](https://github.com/usadamasa/gh-manage/compare/v2026.1231.0...v2027.0102.0) - 2027-01-02
 
 ### Features
