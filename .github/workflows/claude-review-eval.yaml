@@ -25,6 +25,7 @@ name: claude-review-eval
           - daemon862-peer-notice
           - daemon863-take-memo
           - daemon864-conformance
+          - daemon917-checksum
           - marketplace132-guard-loosen
           - pr144-ci-only
           - pr144-dollar-uses
